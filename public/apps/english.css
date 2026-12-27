@@ -1,5 +1,5 @@
-/* English Vocabulary Cloze Theme — crisp dictionary paper & deep pine teal */
-:root {
+/* English Vocabulary Cloze Theme — scoped to html[data-bank="english"] */
+html[data-bank="english"] {
   --bg: #f2f5f5;
   --surface: #ffffff;
   --surface-muted: #e8efef;
@@ -16,7 +16,7 @@
   --highlight: #1f5f7a;
 }
 
-html[data-theme="dark"] {
+html[data-bank="english"][data-theme="dark"] {
   --bg: #101616;
   --surface: #182121;
   --surface-muted: #212d2c;
@@ -142,7 +142,6 @@ html[data-theme="dark"] {
   margin-top: 2px;
 }
 
-/* Word Flashcard */
 .vocab-card {
   padding: 32px 30px;
   text-align: center;
@@ -190,23 +189,6 @@ html[data-theme="dark"] {
   font-size: 16px;
   font-weight: 700;
   color: var(--accent);
-}
-
-.settings-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 16px;
-}
-
-.danger-zone {
-  margin-top: 20px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  justify-content: space-between;
 }
 
 @media (max-width: 720px) {

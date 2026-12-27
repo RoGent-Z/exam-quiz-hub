@@ -1,429 +1,54 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-bank="maogai">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>刷题站合集 · 毛概 / 英语词汇填空</title>
+  <title>刷题站 · 毛概 / 英语词汇填空</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./shared/tokens.css" />
-  <style>
-    :root {
-      --bg: #f5f2eb;
-      --surface: #ffffff;
-      --surface-muted: #ede8df;
-      --border: #ddd6ca;
-      --border-strong: #c5bcad;
-      --text: #1c1a17;
-      --text-secondary: #514c45;
-      --text-muted: #787166;
-      --mg: #9e2a2b;
-      --mg-soft: #f5e6e5;
-      --en: #0f6a5f;
-      --en-soft: #e2f1ee;
-    }
-
-    html[data-theme="dark"] {
-      --bg: #141311;
-      --surface: #1e1c19;
-      --surface-muted: #292622;
-      --surface-hover: #322e29;
-      --border: #332f2a;
-      --border-strong: #47413a;
-      --text: #f3ede4;
-      --text-secondary: #c4bcb0;
-      --text-muted: #938a7e;
-      --accent: #e0dad0;
-      --accent-soft: rgba(243, 237, 228, 0.1);
-      --accent-ink: #141311;
-      --mg: #e06c6d;
-      --mg-soft: rgba(224, 108, 109, 0.16);
-      --en: #4ec2b1;
-      --en-soft: rgba(78, 194, 177, 0.16);
-    }
-
-    .portal-shell {
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .portal-header {
-      max-width: 1040px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 24px 20px 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .portal-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-family: var(--font-serif);
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    .portal-brand-dots {
-      display: inline-flex;
-      gap: 4px;
-    }
-
-    .portal-brand-dots span {
-      width: 10px;
-      height: 22px;
-      border-radius: 3px;
-    }
-
-    .portal-main {
-      max-width: 1040px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 44px 20px 64px;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-
-    .portal-title {
-      font-family: var(--font-serif);
-      font-size: clamp(28px, 4.4vw, 40px);
-      line-height: 1.2;
-      margin: 0 0 10px;
-      letter-spacing: -0.01em;
-    }
-
-    .portal-lead {
-      color: var(--text-secondary);
-      font-size: 15.5px;
-      margin: 0 0 34px;
-      max-width: 560px;
-    }
-
-    .site-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 22px;
-    }
-
-    .site-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 30px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 24px;
-      position: relative;
-      overflow: hidden;
-      box-shadow: var(--shadow-sm);
-      transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
-    }
-
-    .site-card::before {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto 0;
-      height: 5px;
-    }
-
-    .site-card.is-maogai::before {
-      background: var(--mg);
-    }
-
-    .site-card.is-english::before {
-      background: var(--en);
-    }
-
-    .site-card:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--shadow-md);
-    }
-
-    .site-card.is-maogai:hover {
-      border-color: var(--mg);
-    }
-
-    .site-card.is-english:hover {
-      border-color: var(--en);
-    }
-
-    .site-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .site-badge {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      display: grid;
-      place-items: center;
-      font-family: var(--font-serif);
-      font-weight: 700;
-      font-size: 21px;
-      flex-shrink: 0;
-    }
-
-    .site-card.is-maogai .site-badge {
-      background: var(--mg-soft);
-      color: var(--mg);
-    }
-
-    .site-card.is-english .site-badge {
-      background: var(--en-soft);
-      color: var(--en);
-    }
-
-    .site-total {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      color: var(--text-muted);
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--surface-muted);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    .site-name {
-      font-family: var(--font-serif);
-      font-size: 24px;
-      font-weight: 700;
-      margin: 14px 0 8px;
-      line-height: 1.25;
-    }
-
-    .site-desc {
-      margin: 0;
-      font-size: 14.5px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-    }
-
-    .site-progress {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .site-progress-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      color: var(--text-secondary);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .site-card.is-maogai .progress-fill {
-      background: var(--mg);
-    }
-
-    .site-card.is-english .progress-fill {
-      background: var(--en);
-    }
-
-    .site-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .site-tag {
-      font-size: 12px;
-      padding: 3px 9px;
-      border-radius: var(--radius-xs);
-      background: var(--surface-muted);
-      color: var(--text-secondary);
-    }
-
-    .site-cta {
-      width: 100%;
-      justify-content: space-between;
-      padding: 12px 16px;
-      border-radius: var(--radius-sm);
-      font-size: 14.5px;
-      font-weight: 600;
-      color: #ffffff;
-    }
-
-    .site-card.is-maogai .site-cta {
-      background: var(--mg);
-    }
-
-    .site-card.is-english .site-cta {
-      background: var(--en);
-    }
-
-    .portal-footer {
-      max-width: 1040px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 0 20px 28px;
-      font-size: 13px;
-      color: var(--text-muted);
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    @media (max-width: 780px) {
-      .portal-main {
-        padding-top: 28px;
-        justify-content: flex-start;
-      }
-
-      .site-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .site-card {
-        padding: 24px 20px;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="./apps/maogai.css" />
+  <link rel="stylesheet" href="./apps/english.css" />
 </head>
 <body>
-  <div class="portal-shell">
-    <header class="portal-header">
-      <div class="portal-brand">
-        <span class="portal-brand-dots" aria-hidden="true">
-          <span style="background: var(--mg)"></span>
-          <span style="background: var(--en)"></span>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="site-brand">
+        <span class="site-brand-bars" aria-hidden="true">
+          <span class="bar-mg"></span>
+          <span class="bar-en"></span>
         </span>
-        <span>刷题站合集</span>
+        <span class="site-brand-text">刷题站</span>
       </div>
-      <button type="button" class="icon-btn" id="themeBtn" aria-label="切换深浅色主题"></button>
-    </header>
 
-    <main class="portal-main">
-      <h1 class="portal-title">两个独立刷题站</h1>
-      <p class="portal-lead">毛概与英语课文词汇填空各自独立运行，进度、错题本、收藏夹与答题历史分别保存在浏览器本地。</p>
+      <nav class="bank-switcher" aria-label="切换题库分页">
+        <button type="button" class="bank-tab" data-bank-tab="maogai">
+          <span class="bank-dot dot-mg" aria-hidden="true"></span>
+          <span class="bank-tab-name">毛概</span>
+          <span class="bank-tab-count">1,344</span>
+        </button>
+        <button type="button" class="bank-tab" data-bank-tab="english">
+          <span class="bank-dot dot-en" aria-hidden="true"></span>
+          <span class="bank-tab-name bank-label-full">英语词汇填空</span>
+          <span class="bank-tab-name bank-label-short">英语词汇</span>
+          <span class="bank-tab-count">475</span>
+        </button>
+      </nav>
 
-      <div class="site-grid">
-        <a class="site-card is-maogai" href="./maogai/">
-          <div>
-            <div class="site-top">
-              <div class="site-badge">毛</div>
-              <span class="site-total">1,344 题</span>
-            </div>
-            <h2 class="site-name">毛概刷题站</h2>
-            <p class="site-desc">毛泽东思想和中国特色社会主义理论体系概论。按导论至第八章、综合巩固与简答背诵整理。</p>
-          </div>
-
-          <div class="site-tags">
-            <span class="site-tag">单选 586</span>
-            <span class="site-tag">多选 399</span>
-            <span class="site-tag">判断 293</span>
-            <span class="site-tag">填空 40</span>
-            <span class="site-tag">简答 26</span>
-          </div>
-
-          <div class="site-progress">
-            <div class="site-progress-row">
-              <span id="mgProgressText">已练 0 / 1,344</span>
-              <span id="mgExtraText">错题 0</span>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" id="mgProgressBar" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <span class="btn site-cta">
-            <span>进入毛概刷题站</span>
-            <span class="cta-arrow"></span>
-          </span>
-        </a>
-
-        <a class="site-card is-english" href="./english/">
-          <div>
-            <div class="site-top">
-              <div class="site-badge">Aa</div>
-              <span class="site-total">475 题</span>
-            </div>
-            <h2 class="site-name">英语课文词汇填空</h2>
-            <p class="site-desc">每 50 题一组，支持句内填空高亮、拼写默写、词汇卡翻背与浏览器英语朗读。</p>
-          </div>
-
-          <div class="site-tags">
-            <span class="site-tag">10 组词汇</span>
-            <span class="site-tag">句内填空</span>
-            <span class="site-tag">拼写默写</span>
-            <span class="site-tag">朗读发音</span>
-          </div>
-
-          <div class="site-progress">
-            <div class="site-progress-row">
-              <span id="enProgressText">已练 0 / 475</span>
-              <span id="enExtraText">错题 0</span>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" id="enProgressBar" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <span class="btn site-cta">
-            <span>进入英语填空站</span>
-            <span class="cta-arrow"></span>
-          </span>
-        </a>
+      <div class="site-header-actions">
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="切换深浅色主题"></button>
       </div>
-    </main>
+    </div>
+  </header>
 
-    <footer class="portal-footer">
-      <span>数据本地保存 · 各站支持 JSON 进度备份与导入</span>
-      <span>共收录 1,819 道题</span>
-    </footer>
-  </div>
+  <div id="bankMount"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="./shared/quiz-core.js"></script>
   <script src="./shared/icons.js"></script>
-  <script>
-    (function () {
-      var Core = window.QuizCore;
-      var Icons = window.QuizIcons;
-      var themeBtn = document.getElementById('themeBtn');
-
-      function applyTheme(t) {
-        Core.saveTheme(t);
-        themeBtn.innerHTML = Icons.icon(t === 'dark' ? 'sun' : 'moon', { size: 17 });
-      }
-
-      var currentTheme = Core.loadTheme();
-      applyTheme(currentTheme);
-      themeBtn.addEventListener('click', function () {
-        currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
-        applyTheme(currentTheme);
-      });
-
-      document.querySelectorAll('.cta-arrow').forEach(function (el) {
-        el.innerHTML = Icons.icon('arrowRight', { size: 17 });
-      });
-
-      function updateCard(bankKey, total, textId, extraId, barId) {
-        var store = Core.loadStore(bankKey);
-        var practiced = 0;
-        var stats = store.stats || {};
-        Object.keys(stats).forEach(function (k) {
-          if (stats[k] && stats[k].practiceCount > 0) practiced += 1;
-        });
-        var pct = total > 0 ? Math.min(100, Math.round((practiced / total) * 100)) : 0;
-        document.getElementById(textId).textContent = '已练 ' + practiced + ' / ' + total.toLocaleString('en-US') + '（' + pct + '%）';
-        document.getElementById(extraId).textContent = '错题 ' + (store.wrongIds ? store.wrongIds.length : 0);
-        document.getElementById(barId).style.width = pct + '%';
-      }
-
-      updateCard('maogai', 1344, 'mgProgressText', 'mgExtraText', 'mgProgressBar');
-      updateCard('english', 475, 'enProgressText', 'enExtraText', 'enProgressBar');
-    })();
-  </script>
+  <script src="./data/maogai.js"></script>
+  <script src="./data/english.js"></script>
+  <script src="./apps/maogai.js"></script>
+  <script src="./apps/english.js"></script>
+  <script src="./shared/shell.js"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ function read(rel) {
   return fs.readFileSync(path.join(publicDir, rel), 'utf8');
 }
 
-test('all HTML pages exist and contain only relative local asset references', () => {
+test('single-site index and legacy redirect pages use only relative local asset references', () => {
   const pages = ['index.html', 'maogai/index.html', 'english/index.html'];
   for (const page of pages) {
     const html = read(page);
@@ -35,10 +35,11 @@ test('all browser JS scripts parse without syntax errors', () => {
   const scripts = [
     'shared/quiz-core.js',
     'shared/icons.js',
+    'shared/shell.js',
     'data/maogai.js',
     'data/english.js',
-    'maogai/app.js',
-    'english/app.js',
+    'apps/maogai.js',
+    'apps/english.js',
   ];
   for (const rel of scripts) {
     const code = read(rel);
@@ -46,11 +47,22 @@ test('all browser JS scripts parse without syntax errors', () => {
   }
 });
 
-test('Maogai and English apps use strictly isolated storage keys', () => {
-  const mg = read('maogai/app.js');
-  const en = read('english/app.js');
-  assert.ok(mg.includes("'maogai'"));
+test('Maogai and English modules use strictly isolated storage keys and register cleanly', () => {
+  const mg = read('apps/maogai.js');
+  const en = read('apps/english.js');
+  assert.ok(mg.includes("var BANK_KEY = 'maogai';"));
   assert.ok(!mg.includes("'english'"));
-  assert.ok(en.includes("'english'"));
+  assert.ok(en.includes("var BANK_KEY = 'english';"));
   assert.ok(!en.includes("'maogai'"));
+  assert.ok(mg.includes("window.ExamQuizModules['maogai']"));
+  assert.ok(en.includes("window.ExamQuizModules['english']"));
+});
+
+test('single-site index contains both bank switcher tabs and loads both modules', () => {
+  const html = read('index.html');
+  assert.ok(html.includes('data-bank-tab="maogai"'));
+  assert.ok(html.includes('data-bank-tab="english"'));
+  assert.ok(html.includes('./apps/maogai.js'));
+  assert.ok(html.includes('./apps/english.js'));
+  assert.ok(html.includes('./shared/shell.js'));
 });

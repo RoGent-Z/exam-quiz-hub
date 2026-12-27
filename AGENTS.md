@@ -7,7 +7,7 @@
 
 ## 项目目标
 
-把 `毛概题库.json`（1,344 题）与 `英语课文词汇填空题库.json`（475 题）构建为**两个相互独立、各自拥有专属视觉主题与独立本地进度的刷题网站**，统一托管于 GitHub 仓库 `RoGent-Z/exam-quiz-hub`，并通过 GitHub Pages 发布。
+把 `毛概题库.json`（1,344 题）与 `英语课文词汇填空题库.json`（475 题）整合为**同一个静态刷题网站内的两个顶层分页**（`#maogai` 与 `#english`），各自保持专属视觉主题与独立本地进度，统一托管于 GitHub 仓库 `RoGent-Z/exam-quiz-hub`，并通过 GitHub Pages 发布。
 
 ## 项目约束
 
