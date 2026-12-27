@@ -1,0 +1,220 @@
+/* English Vocabulary Cloze Theme — crisp dictionary paper & deep pine teal */
+:root {
+  --bg: #f2f5f5;
+  --surface: #ffffff;
+  --surface-muted: #e8efef;
+  --surface-hover: #dde6e6;
+  --border: #d5e0df;
+  --border-strong: #bac9c7;
+  --text: #15201f;
+  --text-secondary: #435453;
+  --text-muted: #6c7f7e;
+  --accent: #0f6a5f;
+  --accent-hover: #0a5249;
+  --accent-soft: #e0f1ee;
+  --accent-ink: #ffffff;
+  --highlight: #1f5f7a;
+}
+
+html[data-theme="dark"] {
+  --bg: #101616;
+  --surface: #182121;
+  --surface-muted: #212d2c;
+  --surface-hover: #293837;
+  --border: #2c3b3a;
+  --border-strong: #3d504e;
+  --text: #eaf2f1;
+  --text-secondary: #b6c8c6;
+  --text-muted: #829795;
+  --accent: #4ec2b1;
+  --accent-hover: #6ad2c3;
+  --accent-soft: rgba(78, 194, 177, 0.16);
+  --accent-ink: #0c1918;
+  --highlight: #7bb9d8;
+}
+
+.en-hero-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.en-hero-card::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--accent);
+}
+
+.en-sentence {
+  font-family: "Georgia", "Times New Roman", var(--font-serif);
+  font-size: clamp(20px, 2.7vw, 24px);
+  line-height: 1.65;
+  letter-spacing: -0.005em;
+}
+
+.en-option-word {
+  font-family: "Georgia", "Times New Roman", var(--font-sans);
+  font-size: 16.5px;
+  font-weight: 500;
+}
+
+.en-meaning-box {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.en-meaning-text {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.en-hint-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+}
+
+.en-hint-pill {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+
+.speak-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  font-size: 13px;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.speak-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.en-exam-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.en-exam-box {
+  padding: 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.en-exam-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.en-exam-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+/* Word Flashcard */
+.vocab-card {
+  padding: 32px 30px;
+  text-align: center;
+}
+
+.vocab-word {
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: clamp(28px, 4.5vw, 40px);
+  font-weight: 700;
+  color: var(--accent);
+  margin: 12px 0 8px;
+  letter-spacing: -0.01em;
+}
+
+.vocab-meaning {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 14px 0 18px;
+}
+
+.vocab-sentence {
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: 17.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  max-width: 640px;
+  margin: 0 auto 20px;
+  text-align: left;
+  padding: 14px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.vocab-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.en-word-tag {
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.danger-zone {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 720px) {
+  .en-exam-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vocab-card {
+    padding: 24px 18px;
+  }
+}
