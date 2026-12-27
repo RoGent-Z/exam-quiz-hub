@@ -33,136 +33,108 @@ test('single, judge, and multi-choice (including ABCDE) grading rules', () => {
   const multi = { id: '3', type: 'multi', answer: 'BCDE' };
   assert.equal(Core.gradeQuestion(multi, 'EDBC').isCorrect, true);
   assert.equal(Core.gradeQuestion(multi, ['e', 'b', 'd', 'c']).isCorrect, true);
-  assert.equal(Core.gradeQuestion(multi, 'BCD').isCorrect, false); // missing E
-  assert.equal(Core.gradeQuestion(multi, 'ABCDE').isCorrect, false); // extra A
+  assert.equal(Core.gradeQuestion(multi, 'BCD').isCorrect, false);
+  assert.equal(Core.gradeQuestion(multi, 'ABCDE').isCorrect, false);
   assert.equal(Core.gradeQuestion(multi, '').isCorrect, false);
 });
 
-test('fill-in-the-blank matches alternate semicolon answers and strips punctuation', () => {
-  const q1 = { id: 'f1', type: 'fill', answer: '论十大关系', acceptedAnswers: ['论十大关系'] };
-  assert.equal(Core.gradeQuestion(q1, '《论十大关系》').isCorrect, true);
-  assert.equal(Core.gradeQuestion(q1, '  论 十大 关系  ').isCorrect, true);
-  assert.equal(Core.gradeQuestion(q1, '论人民民主专政').isCorrect, false);
+test('exact probability rule: unpracticed=1p, first wrong=6p (once, highest priority), right*0.9, wrong*1.1 capped at 6p', () => {
+  const storage = makeMemoryStorage();
+  const s = Core.loadStore('maogai', storage);
 
-  const q2 = {
-    id: 'f2',
-    type: 'fill',
-    answer: '一国两制;一个国家，两种制度',
-    acceptedAnswers: ['一国两制', '一个国家，两种制度'],
-  };
-  assert.equal(Core.gradeQuestion(q2, '一国两制').isCorrect, true);
-  assert.equal(Core.gradeQuestion(q2, '一个国家两种制度').isCorrect, true);
-  assert.equal(Core.gradeQuestion(q2, '两制一国').isCorrect, false);
+  // Unpracticed -> 1p
+  assert.equal(Core.computeQuestionWeight(null), 1);
+
+  // Correct first: 1 -> 0.9 -> 0.81 (boost still NOT used!)
+  Core.recordAnswer(s, 'q1', true, 100);
+  assert.equal(s.stats.q1.weight, 0.9);
+  assert.equal(s.stats.q1.wrongBoostUsed, false);
+
+  Core.recordAnswer(s, 'q1', true, 200);
+  assert.equal(s.stats.q1.weight, 0.81);
+  assert.equal(s.stats.q1.wrongBoostUsed, false);
+
+  // First-ever wrong overrides current weight and jumps to 6p (once per question, highest priority!)
+  Core.recordAnswer(s, 'q1', false, 300);
+  assert.equal(s.stats.q1.weight, 6);
+  assert.equal(s.stats.q1.wrongBoostUsed, true);
+  assert.deepEqual(Array.from(s.wrongIds), ['q1']);
+
+  // Correct once after 6p: 6 * 0.9 = 5.4
+  Core.recordAnswer(s, 'q1', true, 400);
+  assert.equal(s.stats.q1.weight, 5.4);
+
+  // Second wrong (boost already used!): 5.4 * 1.1 = 5.94 (NOT jumped back to 6 directly unless cap reached)
+  Core.recordAnswer(s, 'q1', false, 500);
+  assert.equal(s.stats.q1.weight, 5.94);
+
+  // Third wrong: min(6, 5.94 * 1.1 = 6.534) = 6 (capped at 6p!)
+  Core.recordAnswer(s, 'q1', false, 600);
+  assert.equal(s.stats.q1.weight, 6);
+
+  // Further correct lowers cleanly: 6 * 0.9 = 5.4 -> 4.86
+  Core.recordAnswer(s, 'q1', true, 700);
+  assert.equal(s.stats.q1.weight, 5.4);
+  Core.recordAnswer(s, 'q1', true, 800);
+  assert.equal(s.stats.q1.weight, 4.86);
+
+  // Question wrong on very first attempt also jumps to 6p immediately
+  Core.recordAnswer(s, 'q2', false, 900);
+  assert.equal(s.stats.q2.weight, 6);
+  assert.equal(s.stats.q2.wrongBoostUsed, true);
 });
 
-test('English spelling grading handles case/whitespace honestly without forgiving typos', () => {
-  const q = { id: 'en-1', term: 'amino acid', answerText: 'amino acid' };
-  assert.equal(Core.gradeSpelling(q, 'Amino  Acid').isCorrect, true);
-  assert.equal(Core.gradeSpelling(q, 'aminoacid').isCorrect, false);
-  assert.equal(Core.gradeSpelling(q, 'amino acids').isCorrect, false);
-  assert.equal(Core.gradeSpelling(q, '').isCorrect, false);
+test('proportional 50-question allocation for Maogai splits single/multi/judge accurately', () => {
+  const alloc = Core.allocateByTypeProportion({ single: 586, multi: 399, judge: 293 }, 50);
+  assert.equal(alloc.single, 23);
+  assert.equal(alloc.multi, 16);
+  assert.equal(alloc.judge, 11);
+  assert.equal(alloc.single + alloc.multi + alloc.judge, 50);
+
+  // Build actual pool and verify exact returned counts and uniqueness
+  const pool = [];
+  for (let i = 0; i < 586; i++) pool.push({ id: `s-${i}`, type: 'single' });
+  for (let i = 0; i < 399; i++) pool.push({ id: `m-${i}`, type: 'multi' });
+  for (let i = 0; i < 293; i++) pool.push({ id: `j-${i}`, type: 'judge' });
+
+  const built = Core.buildProportionalQuiz(pool, {}, ['single', 'multi', 'judge'], 50);
+  assert.equal(built.items.length, 50);
+  assert.equal(new Set(built.items.map((x) => x.id)).size, 50);
+  assert.equal(built.items.filter((x) => x.type === 'single').length, 23);
+  assert.equal(built.items.filter((x) => x.type === 'multi').length, 16);
+  assert.equal(built.items.filter((x) => x.type === 'judge').length, 11);
 });
 
-test('mock exam scoring separates paper points from accuracy percentage', () => {
-  const items = [
-    { id: 's1', type: 'single' },
-    { id: 's2', type: 'single' },
-    { id: 'm1', type: 'multi' },
-    { id: 'm2', type: 'multi' },
-  ];
-  const rules = { single: 1, multi: 2 };
-
-  // Both single correct (2 pts), both multi wrong (0 pts): 2/6 pts, 50% accuracy!
-  const res = Core.scoreSession(
-    items,
-    {
-      s1: { answered: true, isCorrect: true },
-      s2: { answered: true, isCorrect: true },
-      m1: { answered: true, isCorrect: false },
-      m2: { answered: true, isCorrect: false },
-    },
-    rules,
-    4,
-  );
-  assert.equal(res.examScore, 2);
-  assert.equal(res.examMaxScore, 6);
-  assert.equal(res.correctCount, 2);
-  assert.equal(res.accuracy, 50);
-  assert.equal(res.passed, false);
-
-  const perfect = Core.scoreSession(
-    items,
-    {
-      s1: { answered: true, isCorrect: true },
-      s2: { answered: true, isCorrect: true },
-      m1: { answered: true, isCorrect: true },
-      m2: { answered: true, isCorrect: true },
-    },
-    rules,
-    4,
-  );
-  assert.equal(perfect.examScore, 6);
-  assert.equal(perfect.accuracy, 100);
-  assert.equal(perfect.passed, true);
+test('single-type bank (English 475) draws exactly 50 unique weighted questions', () => {
+  const pool = Array.from({ length: 475 }, (_, i) => ({ id: `en-${i}`, type: 'single' }));
+  const stats = { 'en-0': { practiceCount: 1, wrongCount: 1, correctCount: 0, weight: 6, wrongBoostUsed: true } };
+  const built = Core.buildProportionalQuiz(pool, stats, ['single'], 50);
+  assert.equal(built.items.length, 50);
+  assert.equal(new Set(built.items.map((x) => x.id)).size, 50);
 });
 
-test('smart weighted selection prioritizes unseen and wrong questions', () => {
-  assert.equal(Core.computeQuestionWeight(null), 10);
-  assert.equal(Core.computeQuestionWeight({ practiceCount: 3, correctCount: 1, wrongCount: 2, consecutiveCorrect: 0 }), 8);
-  assert.equal(Core.computeQuestionWeight({ practiceCount: 2, correctCount: 2, wrongCount: 0, consecutiveCorrect: 2 }), 5);
-  assert.equal(Core.computeQuestionWeight({ practiceCount: 3, correctCount: 3, wrongCount: 0, consecutiveCorrect: 3 }), 0.5);
-  assert.equal(Core.computeQuestionWeight({ practiceCount: 5, correctCount: 5, wrongCount: 0, consecutiveCorrect: 5 }), 0.1);
-
-  const pool = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-  const stats = {
-    a: { practiceCount: 5, correctCount: 5, wrongCount: 0, consecutiveCorrect: 5 },
-    b: { practiceCount: 0 },
-    c: { practiceCount: 2, correctCount: 0, wrongCount: 2, consecutiveCorrect: 0 },
-  };
-  let seq = 0;
-  const rng = () => {
-    const vals = [0.5, 0.9, 0.1];
-    return vals[seq++ % vals.length];
-  };
-  const picked = Core.pickWeightedQuestions(pool, stats, 3, rng);
-  assert.equal(picked.length, 3);
-  assert.equal(new Set(picked.map((x) => x.id)).size, 3);
-});
-
-test('local storage namespaces are isolated between maogai and english and backup rejects cross-import', () => {
+test('storage namespaces stay strictly isolated and wrong questions persist until manually removed', () => {
   const storage = makeMemoryStorage();
   const mg = Core.loadStore('maogai', storage);
   const en = Core.loadStore('english', storage);
 
   Core.recordAnswer(mg, 'mg-0000', false, 1000);
-  Core.toggleStar(mg, 'mg-0001');
+  Core.recordAnswer(mg, 'mg-0000', true, 2000);
+  Core.recordAnswer(mg, 'mg-0000', true, 3000);
   Core.saveStore('maogai', mg, storage);
 
-  Core.recordAnswer(en, 'en-0000', true, 2000);
+  Core.recordAnswer(en, 'en-0000', true, 4000);
   Core.saveStore('english', en, storage);
 
   const mgReload = Core.loadStore('maogai', storage);
   const enReload = Core.loadStore('english', storage);
   assert.deepEqual(Array.from(mgReload.wrongIds), ['mg-0000']);
-  assert.deepEqual(Array.from(mgReload.starredIds), ['mg-0001']);
   assert.deepEqual(Array.from(enReload.wrongIds), []);
-  assert.deepEqual(Array.from(enReload.starredIds), []);
-  assert.equal(enReload.stats['en-0000'].correctCount, 1);
+  assert.equal(mgReload.stats['mg-0000'].weight, 4.86);
+  assert.equal(enReload.stats['en-0000'].weight, 0.9);
 
-  // Auto-remove wrong question after 2 consecutive correct answers
-  Core.recordAnswer(mgReload, 'mg-0000', true, 3000);
-  assert.deepEqual(Array.from(mgReload.wrongIds), ['mg-0000']);
-  Core.recordAnswer(mgReload, 'mg-0000', true, 4000);
+  Core.removeWrong(mgReload, 'mg-0000');
   assert.deepEqual(Array.from(mgReload.wrongIds), []);
-
-  // Cross-site backup rejection
-  const mgBackup = Core.exportBackup(mgReload);
-  const badImport = Core.validateBackup(mgBackup, 'english', ['en-0000']);
-  assert.equal(badImport.ok, false);
-  const goodImport = Core.validateBackup(mgBackup, 'maogai', ['mg-0000', 'mg-0001']);
-  assert.equal(goodImport.ok, true);
-  assert.equal(goodImport.summary.statCount, 1);
-  assert.equal(goodImport.summary.starredCount, 1);
 });
 
 test('splitEssayPoints formats numbered points cleanly', () => {

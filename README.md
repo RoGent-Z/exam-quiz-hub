@@ -1,36 +1,34 @@
 # 刷题站合集（exam-quiz-hub）
 
-单站点多分页静态刷题网站：把两份课程题库整合在**同一个站点的顶部双分页**中（`毛概 1,344` | `英语词汇填空 475`），切换分页不刷新整页、主题随之切换，且两份题库的进度、错题本、收藏夹与答题历史完全隔离。
+单站点顶部双分页刷题网站（`毛概 1,344` | `英语词汇填空 475`），**每个分页内仅保留「随机刷题」「错题本」「题库」三个功能**，两份题库本地进度完全隔离。
 
 ## 在线入口
 
-- 站点入口：[https://rogent-z.github.io/exam-quiz-hub/](https://rogent-z.github.io/exam-quiz-hub/)
+- 统一站点：[https://rogent-z.github.io/exam-quiz-hub/](https://rogent-z.github.io/exam-quiz-hub/)
 - 毛概分页：[https://rogent-z.github.io/exam-quiz-hub/#maogai](https://rogent-z.github.io/exam-quiz-hub/#maogai)
 - 英语词汇填空分页：[https://rogent-z.github.io/exam-quiz-hub/#english](https://rogent-z.github.io/exam-quiz-hub/#english)
 
-> 旧子路径 `/maogai/` 与 `/english/` 已保留轻量跳转页，分别自动跳转至 `/#maogai` 与 `/#english`。
+> 旧子路径 `/maogai/` 与 `/english/` 保留轻量跳转页，分别跳回 `/#maogai` 与 `/#english`。
 
-## 两大分页与功能
+## 核心规则
 
-### 1. 毛概分页（`#maogai` · `public/apps/maogai.{js,css}`）
+### 1. 每轮固定 50 题（按题型总量比例分配）
 
-- 题量：**1,344 题**（源自 `source/毛概题库.json`，0 重复）
-  - 单选题 586 题（含 4 道五选单选）
-  - 多选题 399 题（含 16 道五选多选，严格全对才得分，支持 `ABCDE`）
-  - 判断题 293 题（`正确` / `错误`）
-  - 填空题 40 题（自动识别分号分隔多标准答案，并支持人工复核）
-  - 简答背诵 26 题（自动拆分 `①②③…` 要点，支持翻背自评）
-- 章节：导论（77）、第一章（83）、第二章（195）、第三章（235）、第四章（138）、第五章（136）、第六章（168）、第七章（98）、第八章（105）、综合巩固（83）、简答背诵（26）。
-- 子分页：概览、错题本、收藏、简答背诵、题库、历史（含设置与独立 JSON 进度导入导出）。
-- 视觉与存储：宣纸素底 + 朱砂红，`localStorage` 键 `exam-quiz:maogai:v1`。
+- **毛概**（客观题 1,278 题）：按总量自动分配为 **单选 23 题 + 多选 16 题 + 判断 11 题 = 50 题**；题库页完整展示全部 **1,344 题**（含填空 40 与简答 26，可按题型筛选和搜索）。
+- **英语词汇填空**（475 题）：每轮随机抽取 **50 题**；题库页完整展示全部 **475 题**。
 
-### 2. 英语词汇填空分页（`#english` · `public/apps/english.{js,css}`）
+### 2. 抽题概率权重
 
-- 题量：**475 题**（源自 `source/英语课文词汇填空题库.json`，0 重复，100% 含词义解析与填空标记）
-- 分组：按原题库顺序每 50 题一组（第 1–9 组各 50 题，第 10 组 25 题）。
-- 子分页：概览、错题本、收藏、词汇卡、词库、历史（含设置与独立 JSON 进度导入导出）。
-- 模式：智能选择题填空（句内实时回填目标词）、拼写默写模式（按中文释义填词，带词长/首字母提示）、模拟测验（50×2=100 分 / 20×2=40 分）、词汇卡翻背与 Web Speech API 朗读。
-- 视觉与存储：词典素纸 + 深松青，`localStorage` 键 `exam-quiz:english:v1`。
+- 未练题：正常权重 **`1p`**
+- 首次答错（**每道题限一次，且最优先执行**）：直接加权至 **`6p`**（即使此前曾答对过，第一次答错仍直接跳至 `6p`）
+- 任意题目每做对一次：权重降至当前的 **`0.9` 倍**
+- 已用过首错加权后每做错一次：权重增至当前的 **`1.1` 倍**（上限 **`6p`**）
+
+### 3. PC 端刷题交互
+
+- **鼠标滚轮**：向下切下一题、向上切上一题（带防抖与题号栏滚动保护）
+- **左键点击选项**：单选、判断与英语填空**左键直接出答案**（无需二次点击）；多选题左键勾选/取消
+- **右键确认**：毛概多选题在题目卡片内**右键**直接提交确认答案（同时保留提交按钮供触屏/触控板使用）
 
 ## 目录结构
 
@@ -41,19 +39,17 @@ Project_08_exam-quiz-hub/
 ├─ package.json
 ├─ .github/workflows/deploy.yml    # GitHub Pages 自动测试与部署
 ├─ source/                         # 原始题库 JSON（保持只读）
-│  ├─ 毛概题库.json
-│  └─ 英语课文词汇填空题库.json
 ├─ scripts/
-│  ├─ build-data.mjs               # 生成稳定 ID、章节/分组索引及 JS/JSON 双格式数据
+│  ├─ build-data.mjs               # 生成稳定 ID 与 JS/JSON 双格式数据
 │  └─ dev-server.mjs               # 本地零依赖静态预览服务器
 ├─ public/                         # GitHub Pages 发布目录
-│  ├─ index.html                   # 统一单站点入口（顶部切换毛概 / 英语词汇填空分页）
-│  ├─ shared/                      # 通用核心、图标、样式与分页切换壳 shell.js
-│  ├─ apps/                        # 两个独立挂载模块（maogai.{js,css} / english.{js,css}）
-│  ├─ data/                        # 生成后的 maogai.{json,js} 与 english.{json,js}
+│  ├─ index.html                   # 单站点双分页入口
+│  ├─ shared/                      # quiz-core.js / icons.js / shell.js / tokens.css
+│  ├─ apps/                        # maogai.{js,css} / english.{js,css}
+│  ├─ data/                        # maogai.{json,js} / english.{json,js}
 │  ├─ maogai/index.html            # 旧链接跳转至 ../#maogai
 │  └─ english/index.html           # 旧链接跳转至 ../#english
-└─ tests/                          # 数据完整性、判题回归、相对路径与单站分页校验
+└─ tests/                          # 数据完整性、权重与比例、静态与精简校验
 ```
 
 ## 常用入口
@@ -69,16 +65,9 @@ npm test
 npm run serve
 ```
 
-> 注：Windows PowerShell 若拦截 `npm.ps1`，请改用 `npm.cmd run build:data` / `npm.cmd test` / `npm.cmd run serve`。
-
-也可直接双击打开 `public/index.html` 离线使用。更换浏览器或设备前，请在对应分页的“历史”→“进度备份”中导出 JSON 并在新设备导入。
+> Windows PowerShell 若拦截 `npm.ps1`，请改用 `npm.cmd`。
 
 ## 当前状态
 
-- 已整合为统一单站点顶部双分页结构（`#maogai` / `#english`），并保留旧子路径 `/maogai/`、`/english/` 重定向兼容。
-- 14 项自动化测试全部通过；桌面端（1280×900）与移动端（390×844）浏览器交互与布局核验通过（零控制台错误、零资源失败、无横向溢出）。
-
-## 后续维护
-
-- 修正题目内容或答案时保持 `id` 不变，先改 `source/` 再执行 `npm run build:data` 与 `npm test`。
-- 推送 `main` 分支将触发 GitHub Actions 运行测试并自动发布至 GitHub Pages。
+- 已按极简三分页结构（随机刷题 / 错题本 / 题库）重构，并实现 `1p / 首错 6p（限一次且最优先）/ ×0.9 / ×1.1（上限 6p）` 精确权重、50 题比例抽题与 PC 鼠标滚轮/左键直出/多选右键确认。
+- 自动化测试 `13/13` 通过；已推送并部署至 GitHub Pages。

@@ -264,7 +264,7 @@ html[data-theme="dark"] .dot-en {
   height: 46px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1566,7 +1566,119 @@ kbd {
   justify-content: space-between;
 }
 
+/* Minimal Start Panel & Weight Badges */
+.start-panel {
+  padding: 28px 30px;
+  position: relative;
+  overflow: hidden;
+}
+
+.start-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--accent);
+}
+
+.start-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.start-title {
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 3.2vw, 30px);
+  font-weight: 700;
+  margin: 0 0 6px;
+  line-height: 1.2;
+}
+
+.start-meta {
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.compact-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.compact-stat {
+  padding: 12px 14px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.compact-val {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.rule-strip {
+  margin-top: 14px;
+  padding: 12px 18px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 18px;
+  line-height: 1.5;
+}
+
+.weight-chip {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.weight-delta {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.multi-bar {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 680px) {
+  .start-panel {
+    padding: 22px 18px;
+  }
+
+  .compact-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .site-header-inner {
     height: 54px;
     padding: 0 12px;
@@ -1604,16 +1716,16 @@ kbd {
   }
 
   .subnav-inner {
-    padding: 0 8px;
+    padding: 0 12px;
     height: 44px;
-    justify-content: space-between;
-    gap: 2px;
+    justify-content: flex-start;
+    gap: 6px;
   }
 
   .subnav-tab {
-    padding: 6px 6px;
-    font-size: 12.5px;
-    gap: 3px;
+    padding: 6px 12px;
+    font-size: 13.5px;
+    gap: 5px;
   }
 
   .header-inner {

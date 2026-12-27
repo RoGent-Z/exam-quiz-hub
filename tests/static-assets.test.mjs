@@ -47,15 +47,32 @@ test('all browser JS scripts parse without syntax errors', () => {
   }
 });
 
-test('Maogai and English modules use strictly isolated storage keys and register cleanly', () => {
+test('Maogai and English modules are strictly minimal (3 tabs), isolated, and support PC mouse controls', () => {
   const mg = read('apps/maogai.js');
   const en = read('apps/english.js');
+
   assert.ok(mg.includes("var BANK_KEY = 'maogai';"));
   assert.ok(!mg.includes("'english'"));
   assert.ok(en.includes("var BANK_KEY = 'english';"));
   assert.ok(!en.includes("'maogai'"));
   assert.ok(mg.includes("window.ExamQuizModules['maogai']"));
   assert.ok(en.includes("window.ExamQuizModules['english']"));
+
+  // Wheel navigation & cleanup
+  assert.ok(mg.includes("window.addEventListener('wheel', onWheel"));
+  assert.ok(mg.includes("window.removeEventListener('wheel', onWheel)"));
+  assert.ok(en.includes("window.addEventListener('wheel', onWheel"));
+  assert.ok(en.includes("window.removeEventListener('wheel', onWheel)"));
+
+  // Right-click confirm for Maogai multi-choice
+  assert.ok(mg.includes("addEventListener('contextmenu', onContextMenu)"));
+  assert.ok(mg.includes("removeEventListener('contextmenu', onContextMenu)"));
+
+  // Unwanted legacy tabs removed
+  for (const forbidden of ['收藏夹', '简答背诵', '词汇卡', '拼写默写', '标准模拟卷', '答题历史']) {
+    assert.ok(!mg.includes(forbidden), `Unexpected legacy feature "${forbidden}" in maogai.js`);
+    assert.ok(!en.includes(forbidden), `Unexpected legacy feature "${forbidden}" in english.js`);
+  }
 });
 
 test('single-site index contains both bank switcher tabs and loads both modules', () => {
