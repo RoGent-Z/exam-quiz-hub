@@ -1632,16 +1632,60 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
-.rule-strip {
-  margin-top: 14px;
-  padding: 12px 18px;
-  font-size: 13px;
-  color: var(--text-secondary);
+.stats-table-panel {
+  margin-top: 16px;
+  overflow: hidden;
+}
+
+.stats-table-head {
+  padding: 14px 18px;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--border);
+}
+
+.stats-table-panel .data-table th,
+.stats-table-panel .data-table td {
+  padding: 13px 18px;
+}
+
+.cov-cell {
+  min-width: 170px;
+}
+
+.cov-top {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px 18px;
-  line-height: 1.5;
+  gap: 10px;
+  font-size: 13px;
+  margin-bottom: 5px;
+  color: var(--text-secondary);
+}
+
+.cov-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.cov-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.3s var(--ease-out);
+}
+
+.is-total-row td {
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.score-den {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 .weight-chip {

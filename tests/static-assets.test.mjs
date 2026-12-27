@@ -68,11 +68,13 @@ test('Maogai and English modules are strictly minimal (3 tabs), isolated, and su
   assert.ok(mg.includes("addEventListener('contextmenu', onContextMenu)"));
   assert.ok(mg.includes("removeEventListener('contextmenu', onContextMenu)"));
 
-  // Unwanted legacy tabs removed
-  for (const forbidden of ['收藏夹', '简答背诵', '词汇卡', '拼写默写', '标准模拟卷', '答题历史']) {
+  // Unwanted legacy tabs and instructional rule strip removed
+  for (const forbidden of ['收藏夹', '简答背诵', '词汇卡', '拼写默写', '标准模拟卷', '答题历史', 'rule-strip', '抽题权重', 'PC 操作']) {
     assert.ok(!mg.includes(forbidden), `Unexpected legacy feature "${forbidden}" in maogai.js`);
     assert.ok(!en.includes(forbidden), `Unexpected legacy feature "${forbidden}" in english.js`);
   }
+  assert.ok(mg.includes('分题型统计') && mg.includes('加权推测得分'));
+  assert.ok(en.includes('题型统计') && en.includes('加权推测得分'));
 });
 
 test('single-site index contains both bank switcher tabs and loads both modules', () => {

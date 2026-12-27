@@ -357,6 +357,84 @@
     return { intro: intro, points: points };
   }
 
+  /**
+   * Compute per-type coverage, attempt accuracy, and weighted projected score (out of 100 total).
+   * typeSpecs: [{ type, label, maxScore, prior }] e.g. Maogai: single(46, 0.25), multi(32, 0.10), judge(22, 0.50).
+   * Bayesian smoothing (k=5) keeps tiny samples honest while converging smoothly as coverage rises.
+   */
+  function computeTypeBreakdown(pool, typeSpecs, store) {
+    var stats = (store && store.stats) || {};
+    var K = 5;
+    var rows = [];
+    var totalQuestions = 0;
+    var totalPracticed = 0;
+    var totalAttempts = 0;
+    var totalCorrect = 0;
+    var totalMaxScore = 0;
+    var totalEstScore = 0;
+
+    for (var i = 0; i < typeSpecs.length; i++) {
+      var spec = typeSpecs[i];
+      var items = pool.filter(function (q) { return q.type === spec.type; });
+      var practiced = 0;
+      var attempts = 0;
+      var correct = 0;
+      var masterySum = 0;
+
+      for (var j = 0; j < items.length; j++) {
+        var s = stats[items[j].id];
+        if (s && s.practiceCount > 0) {
+          practiced += 1;
+          var pc = s.practiceCount || 0;
+          var cc = s.correctCount || 0;
+          attempts += pc;
+          correct += cc;
+          masterySum += cc / pc;
+        }
+      }
+
+      var coverage = items.length > 0 ? Math.round((practiced / items.length) * 1000) / 10 : 0;
+      var accuracy = attempts > 0 ? Math.round((correct / attempts) * 1000) / 10 : null;
+      var estRate = (masterySum + K * spec.prior) / (practiced + K);
+      var estScore = Math.round(estRate * spec.maxScore * 10) / 10;
+
+      rows.push({
+        type: spec.type,
+        label: spec.label,
+        total: items.length,
+        practiced: practiced,
+        coverage: coverage,
+        attempts: attempts,
+        correct: correct,
+        accuracy: accuracy,
+        maxScore: spec.maxScore,
+        estimatedScore: practiced > 0 ? estScore : null,
+        _rawEstScore: estRate * spec.maxScore,
+      });
+
+      totalQuestions += items.length;
+      totalPracticed += practiced;
+      totalAttempts += attempts;
+      totalCorrect += correct;
+      totalMaxScore += spec.maxScore;
+      totalEstScore += estRate * spec.maxScore;
+    }
+
+    return {
+      rows: rows,
+      total: {
+        total: totalQuestions,
+        practiced: totalPracticed,
+        coverage: totalQuestions > 0 ? Math.round((totalPracticed / totalQuestions) * 1000) / 10 : 0,
+        attempts: totalAttempts,
+        correct: totalCorrect,
+        accuracy: totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 1000) / 10 : null,
+        maxScore: totalMaxScore,
+        estimatedScore: totalPracticed > 0 ? Math.round(totalEstScore * 10) / 10 : null,
+      },
+    };
+  }
+
   function formatWeight(w) {
     var val = Number(w);
     if (!isFinite(val) || val <= 0) return '1p';
@@ -395,6 +473,7 @@
     allocateByTypeProportion: allocateByTypeProportion,
     buildProportionalQuiz: buildProportionalQuiz,
     computeOverview: computeOverview,
+    computeTypeBreakdown: computeTypeBreakdown,
     shuffleArray: shuffleArray,
     splitEssayPoints: splitEssayPoints,
     formatWeight: formatWeight,

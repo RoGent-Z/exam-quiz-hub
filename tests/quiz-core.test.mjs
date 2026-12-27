@@ -144,3 +144,52 @@ test('splitEssayPoints formats numbered points cleanly', () => {
   assert.ok(out.points[0].startsWith('①'));
   assert.ok(out.points[2].startsWith('③'));
 });
+
+test('computeTypeBreakdown reports coverage, accuracy, and Bayesian-weighted projected score out of 100', () => {
+  const pool = [
+    { id: 's1', type: 'single' },
+    { id: 's2', type: 'single' },
+    { id: 'm1', type: 'multi' },
+    { id: 'j1', type: 'judge' },
+  ];
+  const specs = [
+    { type: 'single', label: '单选题', maxScore: 46, prior: 0.25 },
+    { type: 'multi', label: '多选题', maxScore: 32, prior: 0.1 },
+    { type: 'judge', label: '判断题', maxScore: 22, prior: 0.5 },
+  ];
+
+  const empty = Core.computeTypeBreakdown(pool, specs, { stats: {} });
+  assert.equal(empty.total.practiced, 0);
+  assert.equal(empty.total.coverage, 0);
+  assert.equal(empty.total.accuracy, null);
+  assert.equal(empty.total.estimatedScore, null);
+  assert.equal(empty.rows[0].estimatedScore, null);
+
+  // s1 answered right once (mastery 1.0), m1 answered wrong once (mastery 0.0)
+  const store = {
+    stats: {
+      s1: { practiceCount: 1, correctCount: 1, wrongCount: 0 },
+      m1: { practiceCount: 1, correctCount: 0, wrongCount: 1 },
+    },
+  };
+  const bd = Core.computeTypeBreakdown(pool, specs, store);
+  assert.equal(bd.rows[0].practiced, 1);
+  assert.equal(bd.rows[0].coverage, 50);
+  assert.equal(bd.rows[0].accuracy, 100);
+  // (1 + 5*0.25) / (1 + 5) * 46 = 17.25 -> 17.3
+  assert.equal(bd.rows[0].estimatedScore, 17.3);
+
+  assert.equal(bd.rows[1].practiced, 1);
+  assert.equal(bd.rows[1].coverage, 100);
+  assert.equal(bd.rows[1].accuracy, 0);
+  // (0 + 5*0.1) / (1 + 5) * 32 = 2.666... -> 2.7
+  assert.equal(bd.rows[1].estimatedScore, 2.7);
+
+  // Untested type stays null individually, total uses prior baseline (0.5 * 22 = 11)
+  assert.equal(bd.rows[2].estimatedScore, null);
+  assert.equal(bd.total.practiced, 2);
+  assert.equal(bd.total.coverage, 50);
+  assert.equal(bd.total.accuracy, 50);
+  assert.equal(bd.total.maxScore, 100);
+  assert.equal(bd.total.estimatedScore, 30.9);
+});

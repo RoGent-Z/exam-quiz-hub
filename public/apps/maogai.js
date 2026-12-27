@@ -246,6 +246,45 @@
     );
   }
 
+  var TYPE_SPECS = [
+    { type: 'single', label: '单选题', maxScore: TYPE_ALLOC.single * 2, prior: 0.25 },
+    { type: 'multi', label: '多选题', maxScore: TYPE_ALLOC.multi * 2, prior: 0.1 },
+    { type: 'judge', label: '判断题', maxScore: TYPE_ALLOC.judge * 2, prior: 0.5 },
+  ];
+
+  function renderTypeStatsTable() {
+    var bd = Core.computeTypeBreakdown(OBJECTIVE_POOL, TYPE_SPECS, store);
+    var renderRow = function (r, isTotal) {
+      var accText = r.accuracy === null ? '—' : r.accuracy.toFixed(1) + '%';
+      var estText = r.estimatedScore === null
+        ? '—'
+        : '<strong>' + r.estimatedScore.toFixed(1) + '</strong> <span class="score-den">/ ' + r.maxScore + '</span>';
+      return (
+        '<tr class="' + (isTotal ? 'is-total-row' : '') + '">' +
+          '<td>' + r.label + '</td>' +
+          '<td class="cov-cell">' +
+            '<div class="cov-top tabular"><span>' + r.practiced + ' / ' + r.total + '</span><span>' + r.coverage.toFixed(1) + '%</span></div>' +
+            '<div class="cov-bar"><div class="cov-fill" style="width:' + Math.min(100, r.coverage) + '%"></div></div>' +
+          '</td>' +
+          '<td class="tabular">' + accText + '</td>' +
+          '<td class="tabular">' + estText + '</td>' +
+        '</tr>'
+      );
+    };
+    return (
+      '<section class="panel stats-table-panel">' +
+        '<div class="stats-table-head"><span>分题型统计</span></div>' +
+        '<div class="table-wrap"><table class="data-table">' +
+          '<thead><tr><th>题型</th><th>总覆盖率</th><th>正确率</th><th>加权推测得分</th></tr></thead>' +
+          '<tbody>' +
+            bd.rows.map(function (r) { return renderRow(r, false); }).join('') +
+            renderRow(Object.assign({ label: '总计' }, bd.total), true) +
+          '</tbody>' +
+        '</table></div>' +
+      '</section>'
+    );
+  }
+
   function renderHome() {
     var ov = Core.computeOverview(OBJECTIVE_POOL, store);
     var pct = ov.total > 0 ? Math.round((ov.practiced / ov.total) * 100) : 0;
@@ -284,10 +323,7 @@
           (saved ? '<div class="stat-meta" style="margin-top:14px">上次已作答 ' + savedDone + ' / ' + saved.itemIds.length + ' 题</div>' : '') +
         '</section>' +
 
-        '<section class="panel rule-strip">' +
-          '<span><strong>抽题权重</strong>：未练 1p · 首错加权至 6p（每题限一次且最优先）· 对 ×0.9 · 错 ×1.1（上限 6p）</span>' +
-          '<span><strong>PC 操作</strong>：滚轮切换上下题 · 单选/判断左键直出答案 · 多选右键确认</span>' +
-        '</section>' +
+        renderTypeStatsTable() +
       '</main>'
     );
   }

@@ -208,6 +208,38 @@
     );
   }
 
+  var TYPE_SPECS = [
+    { type: 'single', label: '词汇填空', maxScore: 100, prior: 0.25 },
+  ];
+
+  function renderTypeStatsTable() {
+    var bd = Core.computeTypeBreakdown(QUESTIONS, TYPE_SPECS, store);
+    var r = bd.rows[0];
+    var accText = r.accuracy === null ? '—' : r.accuracy.toFixed(1) + '%';
+    var estText = r.estimatedScore === null
+      ? '—'
+      : '<strong>' + r.estimatedScore.toFixed(1) + '</strong> <span class="score-den">/ ' + r.maxScore + '</span>';
+    return (
+      '<section class="panel stats-table-panel">' +
+        '<div class="stats-table-head"><span>题型统计</span></div>' +
+        '<div class="table-wrap"><table class="data-table">' +
+          '<thead><tr><th>题型</th><th>总覆盖率</th><th>正确率</th><th>加权推测得分</th></tr></thead>' +
+          '<tbody>' +
+            '<tr class="is-total-row">' +
+              '<td>' + r.label + '</td>' +
+              '<td class="cov-cell">' +
+                '<div class="cov-top tabular"><span>' + r.practiced + ' / ' + r.total + '</span><span>' + r.coverage.toFixed(1) + '%</span></div>' +
+                '<div class="cov-bar"><div class="cov-fill" style="width:' + Math.min(100, r.coverage) + '%"></div></div>' +
+              '</td>' +
+              '<td class="tabular">' + accText + '</td>' +
+              '<td class="tabular">' + estText + '</td>' +
+            '</tr>' +
+          '</tbody>' +
+        '</table></div>' +
+      '</section>'
+    );
+  }
+
   function renderHome() {
     var ov = Core.computeOverview(QUESTIONS, store);
     var pct = ov.total > 0 ? Math.round((ov.practiced / ov.total) * 100) : 0;
@@ -246,10 +278,7 @@
           (saved ? '<div class="stat-meta" style="margin-top:14px">上次已作答 ' + savedDone + ' / ' + saved.itemIds.length + ' 题</div>' : '') +
         '</section>' +
 
-        '<section class="panel rule-strip">' +
-          '<span><strong>抽题权重</strong>：未练 1p · 首错加权至 6p（每题限一次且最优先）· 对 ×0.9 · 错 ×1.1（上限 6p）</span>' +
-          '<span><strong>PC 操作</strong>：滚轮切换上下题 · 左键直出答案</span>' +
-        '</section>' +
+        renderTypeStatsTable() +
       '</main>'
     );
   }
