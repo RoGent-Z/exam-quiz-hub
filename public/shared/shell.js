@@ -1,20 +1,21 @@
-/* Unified single-site shell with top-level bank tabs (#maogai / #english) */
+/* Unified single-site shell with Home (#home) + Bank Tabs (#maogai / #english) */
 (function () {
   'use strict';
 
   var Core = window.QuizCore;
   var Icons = window.QuizIcons;
   var Modules = window.ExamQuizModules || {};
-  var LAST_BANK_KEY = 'exam-quiz:last-bank:v1';
 
   var BANK_META = {
+    home: { title: '刷题站 · 首页' },
     maogai: { title: '毛概 · 刷题站' },
     english: { title: '英语词汇填空 · 刷题站' },
   };
 
   var mountEl = document.getElementById('bankMount');
   var themeBtn = document.getElementById('themeToggle');
-  var tabButtons = Array.prototype.slice.call(document.querySelectorAll('[data-bank-tab]'));
+  var tabButtons = Array.prototype.slice.call(document.querySelectorAll('nav [data-bank-tab]'));
+  var brandBtn = document.querySelector('.site-brand-btn');
   var toastEl = document.getElementById('toast');
   var toastTimer = null;
 
@@ -37,31 +38,17 @@
     themeBtn.innerHTML = Icons.icon(currentTheme === 'dark' ? 'sun' : 'moon', { size: 17 });
   }
 
-  function readLastBank() {
-    try {
-      var saved = window.localStorage.getItem(LAST_BANK_KEY);
-      if (saved === 'maogai' || saved === 'english') return saved;
-    } catch (_) {}
-    return 'maogai';
-  }
-
-  function writeLastBank(bankKey) {
-    try {
-      window.localStorage.setItem(LAST_BANK_KEY, bankKey);
-    } catch (_) {}
-  }
-
   function parseHash() {
     var raw = String(window.location.hash || '').replace(/^#\/?/, '').trim();
     if (!raw) return { bank: null, subview: null };
     var parts = raw.split('/').filter(Boolean);
-    var bank = parts[0] === 'maogai' || parts[0] === 'english' ? parts[0] : null;
+    var bank = parts[0] === 'home' || parts[0] === 'maogai' || parts[0] === 'english' ? parts[0] : null;
     var subview = parts[1] || null;
     return { bank: bank, subview: subview };
   }
 
   function updateHash(bankKey, subview) {
-    var target = '#' + bankKey + (subview && subview !== 'home' ? '/' + subview : '');
+    var target = '#' + bankKey + (bankKey !== 'home' && subview && subview !== 'home' ? '/' + subview : '');
     if (window.location.hash !== target) {
       if (window.history && window.history.replaceState) {
         window.history.replaceState(null, '', target);
@@ -86,7 +73,6 @@
 
     activeBank = bankKey;
     activeModule = Modules[bankKey];
-    writeLastBank(bankKey);
 
     document.documentElement.setAttribute('data-bank', bankKey);
     document.title = (BANK_META[bankKey] && BANK_META[bankKey].title) || '刷题站';
@@ -100,6 +86,9 @@
     activeModule.mount(mountEl, {
       initialView: subview || 'home',
       showToast: showToast,
+      switchBank: function (nextBank, nextView) {
+        switchBank(nextBank, nextView);
+      },
       onViewChange: function (viewName) {
         if (activeBank === bankKey && viewName !== 'quiz' && viewName !== 'result') {
           updateHash(bankKey, viewName);
@@ -107,7 +96,8 @@
       },
     });
 
-    updateHash(bankKey, subview && subview !== 'quiz' && subview !== 'result' ? subview : null);
+    var hashSub = subview && subview !== 'quiz' && subview !== 'result' && subview !== 'start' && subview !== 'resume' ? subview : null;
+    updateHash(bankKey, hashSub);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
@@ -116,6 +106,12 @@
       switchBank(btn.getAttribute('data-bank-tab'), null);
     });
   });
+
+  if (brandBtn) {
+    brandBtn.addEventListener('click', function () {
+      switchBank('home', null);
+    });
+  }
 
   themeBtn.addEventListener('click', function () {
     currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
@@ -135,5 +131,5 @@
 
   renderThemeIcon();
   var init = parseHash();
-  switchBank(init.bank || readLastBank(), init.subview, { force: true });
+  switchBank(init.bank || 'home', init.subview, { force: true });
 })();

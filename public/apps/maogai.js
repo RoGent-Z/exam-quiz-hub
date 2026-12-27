@@ -308,7 +308,6 @@
           '<div class="start-top">' +
             '<div>' +
               '<h1 class="start-title">毛概随机刷题</h1>' +
-              '<div class="start-meta">每轮 ' + QUIZ_SIZE + ' 题 · 单选 ' + TYPE_ALLOC.single + ' / 多选 ' + TYPE_ALLOC.multi + ' / 判断 ' + TYPE_ALLOC.judge + '</div>' +
             '</div>' +
             '<div class="start-actions">' +
               (saved
@@ -877,6 +876,22 @@
     mounted = true;
     store = Core.loadStore(BANK_KEY);
     lastNotifiedView = null;
+    if (ctx && ctx.initialView === 'start') {
+      appEl.addEventListener('click', onClick);
+      appEl.addEventListener('contextmenu', onContextMenu);
+      window.addEventListener('wheel', onWheel, { passive: false });
+      document.addEventListener('keydown', onKeyDown);
+      startRandomRound();
+      return;
+    }
+    if (ctx && ctx.initialView === 'resume' && store.activeSession) {
+      appEl.addEventListener('click', onClick);
+      appEl.addEventListener('contextmenu', onContextMenu);
+      window.addEventListener('wheel', onWheel, { passive: false });
+      document.addEventListener('keydown', onKeyDown);
+      resumeSession();
+      return;
+    }
     var valid = ['home', 'wrong', 'browse'];
     if (ctx && ctx.initialView && valid.indexOf(ctx.initialView) !== -1) {
       ui.view = ctx.initialView;

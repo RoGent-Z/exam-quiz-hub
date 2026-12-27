@@ -266,3 +266,82 @@ test('smart scheduler applies spacing decay and round cooldown while preserving 
   const chACount = picked.filter((q) => q.chapterId === 'chA').length;
   assert.ok(chACount >= 3 && chACount <= 7, `Expected balanced draw, got chA=${chACount}`);
 });
+
+test('FSRS power-law retention satisfies R(dt = S) === 0.90 and difficulty rises on lapses', () => {
+  const now = 1_700_000_000_000;
+  const st = {
+    practiceCount: 2, correctCount: 2, wrongCount: 0, consecutiveCorrect: 2,
+    stabilityDays: 10, difficulty: 0.4, lastAnsweredAt: now - 10 * 86400000, lastResult: 'correct',
+  };
+  const rAtS = Core.estimateRetention(st, now);
+  assert.ok(Math.abs(rAtS - 0.9) < 1e-6, `Expected R(S)=0.90, got ${rAtS}`);
+
+  const s = Core.createEmptyStore('maogai');
+  Core.recordAnswer(s, 'd1', false, now);
+  const diffAfterWrong = s.stats.d1.difficulty;
+  const stabAfterWrong = s.stats.d1.stabilityDays;
+  assert.ok(diffAfterWrong > 0.5);
+  assert.ok(stabAfterWrong < 1);
+
+  Core.recordAnswer(s, 'd1', true, now + 86400000);
+  assert.ok(s.stats.d1.difficulty < diffAfterWrong);
+  assert.ok(s.stats.d1.stabilityDays > stabAfterWrong);
+
+  // Easy question (no lapses) has higher stability than lapsed question at same streak=1
+  Core.recordAnswer(s, 'd2', true, now);
+  assert.ok(s.stats.d2.stabilityDays > s.stats.d1.stabilityDays);
+  assert.ok(s.stats.d2.difficulty < s.stats.d1.difficulty);
+});
+
+test('dailyLog tracks 7-day activity and getWeakestGroups ranks lowest chapters first', () => {
+  const now = Date.UTC(2026, 11, 27, 8, 0, 0);
+  const s = Core.createEmptyStore('maogai');
+  Core.recordAnswer(s, 'c1-0', true, now);
+  Core.recordAnswer(s, 'c1-1', true, now);
+  Core.recordAnswer(s, 'c2-0', false, now - 86400000);
+  Core.recordAnswer(s, 'c2-1', false, now - 86400000);
+
+  const days = Core.getRecentDailyActivity(s, 7, now);
+  assert.equal(days.length, 7);
+  assert.equal(days[6].label, '今日');
+  assert.equal(days[6].count, 2);
+  assert.equal(days[5].count, 2);
+
+  const pool = [
+    { id: 'c1-0', type: 'single', chapterId: 'ch1', chapter: '第一章 毛泽东思想' },
+    { id: 'c1-1', type: 'single', chapterId: 'ch1', chapter: '第一章 毛泽东思想' },
+    { id: 'c2-0', type: 'single', chapterId: 'ch2', chapter: '第二章 新民主主义' },
+    { id: 'c2-1', type: 'single', chapterId: 'ch2', chapter: '第二章 新民主主义' },
+  ];
+  const weak = Core.getWeakestGroups(pool, s, 'chapterId', 'chapter', 2);
+  assert.equal(weak.length, 2);
+  assert.equal(weak[0].id, 'ch2');
+  assert.equal(weak[0].accuracy, 0);
+  assert.equal(weak[1].id, 'ch1');
+  assert.equal(weak[1].accuracy, 100);
+
+  // Weak boost prioritizes ch2 over ch1
+  const boosts = Core.computeGroupWeakBoosts(pool, s.stats, 'chapterId');
+  assert.ok(boosts.ch2 > boosts.ch1);
+});
+
+test('wider chapter coverage narrows 3PL-Rasch uncertainty margin faster than single-chapter grinding', () => {
+  const specs = [{ type: 'single', label: '单选题', maxScore: 46, prior: 0.25 }];
+  const pool = [];
+  for (let c = 1; c <= 4; c++) {
+    for (let i = 0; i < 10; i++) {
+      pool.push({ id: `c${c}-${i}`, type: 'single', chapterId: `ch${c}` });
+    }
+  }
+  const now = 1_700_000_000_000;
+  const oneCh = { stats: {} };
+  const fourCh = { stats: {} };
+  for (let i = 0; i < 8; i++) {
+    oneCh.stats[`c1-${i}`] = { practiceCount: 1, correctCount: i < 6 ? 1 : 0, wrongCount: i < 6 ? 0 : 1, ewmaAcc: i < 6 ? 1 : 0, lastAnsweredAt: now };
+    const ch = (i % 4) + 1;
+    fourCh.stats[`c${ch}-${Math.floor(i / 4)}`] = { practiceCount: 1, correctCount: i < 6 ? 1 : 0, wrongCount: i < 6 ? 0 : 1, ewmaAcc: i < 6 ? 1 : 0, lastAnsweredAt: now };
+  }
+  const b1 = Core.computeTypeBreakdown(pool, specs, oneCh, now);
+  const b4 = Core.computeTypeBreakdown(pool, specs, fourCh, now);
+  assert.ok(b4.total.scoreMargin < b1.total.scoreMargin, `Expected spread margin (${b4.total.scoreMargin}) < single-ch (${b1.total.scoreMargin})`);
+});

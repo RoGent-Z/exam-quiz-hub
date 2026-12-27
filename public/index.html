@@ -1,26 +1,30 @@
 <!doctype html>
-<html lang="zh-CN" data-bank="maogai">
+<html lang="zh-CN" data-bank="home">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>刷题站 · 毛概 / 英语词汇填空</title>
-  <link rel="icon" href="./favicon.svg?v=0.1.0" type="image/svg+xml" />
-  <link rel="stylesheet" href="./shared/tokens.css?v=0.1.0" />
-  <link rel="stylesheet" href="./apps/maogai.css?v=0.1.0" />
-  <link rel="stylesheet" href="./apps/english.css?v=0.1.0" />
+  <title>刷题站 · 首页</title>
+  <link rel="icon" href="./favicon.svg?v=0.2.0" type="image/svg+xml" />
+  <link rel="stylesheet" href="./shared/tokens.css?v=0.2.0" />
+  <link rel="stylesheet" href="./apps/home.css?v=0.2.0" />
+  <link rel="stylesheet" href="./apps/maogai.css?v=0.2.0" />
+  <link rel="stylesheet" href="./apps/english.css?v=0.2.0" />
 </head>
 <body>
   <header class="site-header">
     <div class="site-header-inner">
-      <div class="site-brand">
+      <button type="button" class="site-brand-btn" data-bank-tab="home" aria-label="返回首页">
         <span class="site-brand-bars" aria-hidden="true">
           <span class="bar-mg"></span>
           <span class="bar-en"></span>
         </span>
         <span class="site-brand-text">刷题站</span>
-      </div>
+      </button>
 
-      <nav class="bank-switcher" aria-label="切换题库分页">
+      <nav class="bank-switcher" aria-label="切换站点分页">
+        <button type="button" class="bank-tab" data-bank-tab="home">
+          <span class="bank-tab-name">首页</span>
+        </button>
         <button type="button" class="bank-tab" data-bank-tab="maogai">
           <span class="bank-dot dot-mg" aria-hidden="true"></span>
           <span class="bank-tab-name">毛概</span>
@@ -29,7 +33,7 @@
         <button type="button" class="bank-tab" data-bank-tab="english">
           <span class="bank-dot dot-en" aria-hidden="true"></span>
           <span class="bank-tab-name bank-label-full">英语词汇填空</span>
-          <span class="bank-tab-name bank-label-short">英语词汇</span>
+          <span class="bank-tab-name bank-label-short">英语</span>
           <span class="bank-tab-count">475</span>
         </button>
       </nav>
@@ -43,12 +47,13 @@
   <div id="bankMount"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./shared/quiz-core.js?v=0.1.0"></script>
-  <script src="./shared/icons.js?v=0.1.0"></script>
-  <script src="./data/maogai.js?v=0.1.0"></script>
-  <script src="./data/english.js?v=0.1.0"></script>
-  <script src="./apps/maogai.js?v=0.1.0"></script>
-  <script src="./apps/english.js?v=0.1.0"></script>
-  <script src="./shared/shell.js?v=0.1.0"></script>
+  <script src="./shared/quiz-core.js?v=0.2.0"></script>
+  <script src="./shared/icons.js?v=0.2.0"></script>
+  <script src="./data/maogai.js?v=0.2.0"></script>
+  <script src="./data/english.js?v=0.2.0"></script>
+  <script src="./apps/home.js?v=0.2.0"></script>
+  <script src="./apps/maogai.js?v=0.2.0"></script>
+  <script src="./apps/english.js?v=0.2.0"></script>
+  <script src="./shared/shell.js?v=0.2.0"></script>
 </body>
 </html>

@@ -10,8 +10,16 @@
   var WRONG_FACTOR = 1.1;
   var MS_PER_DAY = 86400000;
   var EWMA_ALPHA = 0.45;
-  var COOLDOWN_FACTOR = 0.65;
+  var FSRS_FACTOR = 19 / 81; // R(dt = S) = 0.90 exactly
+  var FSRS_DECAY = -0.5;
+  var COOLDOWN_ROUND_1 = 0.6;
+  var COOLDOWN_ROUND_2 = 0.85;
   var DIVERSITY_PENALTY = 0.25;
+  var MAX_DAILY_DAYS = 30;
+
+  function clamp(val, min, max) {
+    return val < min ? min : (val > max ? max : val);
+  }
 
   function roundTo(val, digits) {
     var factor = Math.pow(10, digits);
@@ -22,17 +30,48 @@
     return roundTo(val, 6);
   }
 
+  function sigmoid(z) {
+    if (z >= 20) return 1;
+    if (z <= -20) return 0;
+    return 1 / (1 + Math.exp(-z));
+  }
+
+  function logit(p) {
+    var safe = clamp(p, 0.02, 0.98);
+    return Math.log(safe / (1 - safe));
+  }
+
+  function probToSkillLogit(p, guessFloor) {
+    var g = clamp(guessFloor, 0, 0.8);
+    var u = clamp((p - g) / (1 - g), 0.02, 0.98);
+    return Math.log(u / (1 - u));
+  }
+
+  function skillLogitToProb(theta, guessFloor) {
+    var g = clamp(guessFloor, 0, 0.8);
+    return g + (1 - g) * sigmoid(theta);
+  }
+
+  function toDayKey(ms) {
+    var d = new Date(Number(ms) || Date.now());
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
   function getStorageKey(bankKey) {
     return STORAGE_PREFIX + String(bankKey) + ':v1';
   }
 
   function createEmptyStore(bankKey) {
     return {
-      version: 3,
+      version: 4,
       bankKey: bankKey,
       roundCount: 0,
       stats: {},
       wrongIds: [],
+      dailyLog: {},
       activeSession: null,
     };
   }
@@ -72,11 +111,12 @@
       var parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return empty;
       return {
-        version: 3,
+        version: 4,
         bankKey: bankKey,
         roundCount: Math.max(0, Math.floor(Number(parsed.roundCount) || 0)),
         stats: parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {},
         wrongIds: Array.isArray(parsed.wrongIds) ? uniqueStrings(parsed.wrongIds) : [],
+        dailyLog: parsed.dailyLog && typeof parsed.dailyLog === 'object' ? parsed.dailyLog : {},
         activeSession: parsed.activeSession && typeof parsed.activeSession === 'object' ? parsed.activeSession : null,
       };
     } catch (_) {
@@ -98,6 +138,35 @@
   function advanceRound(store) {
     store.roundCount = Math.max(0, Math.floor(Number(store.roundCount) || 0)) + 1;
     return store.roundCount;
+  }
+
+  function pruneDailyLog(dailyLog, nowMs) {
+    var keys = Object.keys(dailyLog || {}).sort();
+    if (keys.length <= MAX_DAILY_DAYS) return dailyLog;
+    var cutoffKey = toDayKey((nowMs || Date.now()) - MAX_DAILY_DAYS * MS_PER_DAY);
+    var out = {};
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i] >= cutoffKey) out[keys[i]] = dailyLog[keys[i]];
+    }
+    return out;
+  }
+
+  function getRecentDailyActivity(store, days, nowMs) {
+    var count = Math.max(1, Number(days) || 7);
+    var base = typeof nowMs === 'number' ? nowMs : Date.now();
+    var log = (store && store.dailyLog) || {};
+    var out = [];
+    for (var i = count - 1; i >= 0; i--) {
+      var ts = base - i * MS_PER_DAY;
+      var d = new Date(ts);
+      var key = toDayKey(ts);
+      out.push({
+        date: key,
+        label: i === 0 ? '今日' : (d.getMonth() + 1) + '/' + d.getDate(),
+        count: Math.max(0, Math.floor(Number(log[key]) || 0)),
+      });
+    }
+    return out;
   }
 
   function loadTheme(storage) {
@@ -174,6 +243,37 @@
     return roundWeight(Math.max(1e-6, BASE_WEIGHT * Math.pow(CORRECT_FACTOR, correctCount)));
   }
 
+  function getItemDifficulty(stat) {
+    if (!stat || !stat.practiceCount) return 0.5;
+    if (typeof stat.difficulty === 'number' && isFinite(stat.difficulty)) {
+      return clamp(stat.difficulty, 0.25, 1.0);
+    }
+    var errRate = (stat.wrongCount || 0) / stat.practiceCount;
+    return clamp(0.35 + 0.55 * errRate, 0.25, 1.0);
+  }
+
+  function getItemStability(stat) {
+    if (!stat || !stat.practiceCount) return 0;
+    if (typeof stat.stabilityDays === 'number' && isFinite(stat.stabilityDays) && stat.stabilityDays > 0) {
+      return clamp(stat.stabilityDays, 0.25, 180);
+    }
+    if (stat.lastResult === 'wrong') return 0.5;
+    var streak = Math.max(0, Number(stat.consecutiveCorrect) || 0);
+    return clamp(1.5 * Math.pow(1.9, Math.min(streak, 5)), 0.5, 180);
+  }
+
+  /**
+   * FSRS-style power-law forgetting curve: R(dt = S) === 0.90.
+   */
+  function estimateRetention(stat, nowMs) {
+    if (!stat || !stat.practiceCount) return 0;
+    var ts = Number(stat.lastAnsweredAt) || 0;
+    if (!ts || !nowMs || nowMs <= ts) return 1;
+    var days = (nowMs - ts) / MS_PER_DAY;
+    var stability = getItemStability(stat);
+    return Math.pow(1 + FSRS_FACTOR * (days / stability), FSRS_DECAY);
+  }
+
   function getObservedMastery(stat) {
     if (!stat || !stat.practiceCount) return null;
     var pc = stat.practiceCount || 0;
@@ -181,7 +281,7 @@
     var emp = cc / pc;
     var ewma;
     if (typeof stat.ewmaAcc === 'number' && isFinite(stat.ewmaAcc)) {
-      ewma = Math.max(0, Math.min(1, stat.ewmaAcc));
+      ewma = clamp(stat.ewmaAcc, 0, 1);
     } else if (stat.lastResult === 'correct') {
       ewma = Math.min(1, emp * 0.7 + 0.3);
     } else if (stat.lastResult === 'wrong') {
@@ -193,45 +293,35 @@
   }
 
   /**
-   * Ebbinghaus memory stability (days) and retention R(dt) in (0, 1].
-   */
-  function estimateRetention(stat, nowMs) {
-    if (!stat || !stat.practiceCount) return 0;
-    var ts = Number(stat.lastAnsweredAt) || 0;
-    if (!ts || !nowMs || nowMs <= ts) return 1;
-    var days = (nowMs - ts) / MS_PER_DAY;
-    var streak = Math.max(0, Number(stat.consecutiveCorrect) || 0);
-    var stabilityDays = stat.lastResult === 'wrong'
-      ? 0.5
-      : 1.5 * Math.pow(1.9, Math.min(streak, 5));
-    return Math.exp(-days / stabilityDays);
-  }
-
-  /**
    * Effective scheduling weight at draw time:
    * preserves exact baseWeight (1p / 6p / 0.9x / 1.1x cap 6p) while applying:
-   * - gentle Ebbinghaus spacing revisit boost (1.0x..1.5x) when older items decay
-   * - mild cooldown (0.65x) for items answered in the immediately preceding round
+   * - FSRS spacing revisit boost (1.0x..1.55x) scaled by retention loss and item difficulty
+   * - 2-round graduated cooldown (0.60x last round, 0.85x two rounds ago)
+   * - optional chapter weakness multiplier (opts.weakBoost in [0.85, 1.30])
    * Always bounded to MAX_WEIGHT (6p).
    */
   function computeDrawWeight(stat, opts) {
     var base = computeQuestionWeight(stat);
-    if (!stat || !stat.practiceCount || !opts) return base;
     var effective = base;
+    if (!opts) return base;
 
-    if (typeof opts.now === 'number' && opts.now > 0) {
-      var retention = estimateRetention(stat, opts.now);
-      var spacingBoost = 1 + 0.5 * (1 - retention);
-      effective *= spacingBoost;
+    if (stat && stat.practiceCount) {
+      if (typeof opts.now === 'number' && opts.now > 0) {
+        var retention = estimateRetention(stat, opts.now);
+        var difficulty = getItemDifficulty(stat);
+        var spacingBoost = 1 + (0.45 + 0.15 * difficulty) * (1 - retention);
+        effective *= spacingBoost;
+      }
+
+      if (typeof opts.currentRound === 'number' && opts.currentRound > 0 && typeof stat.lastRoundId === 'number') {
+        var gap = opts.currentRound - stat.lastRoundId;
+        if (gap <= 1) effective *= COOLDOWN_ROUND_1;
+        else if (gap === 2) effective *= COOLDOWN_ROUND_2;
+      }
     }
 
-    if (
-      typeof opts.currentRound === 'number' &&
-      opts.currentRound > 0 &&
-      typeof stat.lastRoundId === 'number' &&
-      opts.currentRound - stat.lastRoundId <= 1
-    ) {
-      effective *= COOLDOWN_FACTOR;
+    if (typeof opts.weakBoost === 'number' && isFinite(opts.weakBoost)) {
+      effective *= clamp(opts.weakBoost, 0.85, 1.3);
     }
 
     return roundWeight(Math.min(MAX_WEIGHT, Math.max(1e-6, effective)));
@@ -266,12 +356,32 @@
     var prevStreak = prev && typeof prev.consecutiveCorrect === 'number' ? prev.consecutiveCorrect : 0;
     var nextStreak = isCorrect ? prevStreak + 1 : 0;
 
+    // FSRS-inspired dynamic difficulty & memory stability update
+    var prevDiff = getItemDifficulty(prev);
+    var nextDiff = isCorrect
+      ? clamp(prevDiff - 0.08 * prevDiff, 0.25, 1.0)
+      : clamp(prevDiff + 0.14 * (1 - prevDiff) + 0.04, 0.25, 1.0);
+
+    var prevStab = getItemStability(prev);
+    var priorR = prev && prev.practiceCount ? estimateRetention(prev, ts) : 1;
+    var nextStab;
+    if (!prev || !prev.practiceCount) {
+      nextStab = isCorrect ? 1.5 : 0.45;
+    } else if (isCorrect) {
+      var growth = (1.6 - 0.7 * nextDiff) * (1 + 0.8 * (1 - priorR));
+      nextStab = clamp(prevStab * (1 + growth), 0.5, 180);
+    } else {
+      nextStab = clamp(0.45 * Math.sqrt(Math.max(0.25, prevStab)) * (1.2 - 0.5 * nextDiff), 0.25, 30);
+    }
+
     var nextStat = {
       practiceCount: (prev && prev.practiceCount ? prev.practiceCount : 0) + 1,
       correctCount: (prev && prev.correctCount ? prev.correctCount : 0) + (isCorrect ? 1 : 0),
       wrongCount: (prev && prev.wrongCount ? prev.wrongCount : 0) + (isCorrect ? 0 : 1),
       consecutiveCorrect: nextStreak,
       ewmaAcc: roundTo(nextEwma, 4),
+      difficulty: roundTo(nextDiff, 4),
+      stabilityDays: roundTo(nextStab, 3),
       weight: roundWeight(nextWeight),
       wrongBoostUsed: boostUsed,
       lastAnsweredAt: ts,
@@ -280,7 +390,12 @@
     };
     store.stats[questionId] = nextStat;
 
-    if (!isCorrect && store.wrongIds.indexOf(questionId) === -1) {
+    if (!store.dailyLog || typeof store.dailyLog !== 'object') store.dailyLog = {};
+    var dayKey = toDayKey(ts);
+    store.dailyLog[dayKey] = (store.dailyLog[dayKey] || 0) + 1;
+    store.dailyLog = pruneDailyLog(store.dailyLog, ts);
+
+    if (!isCorrect && Array.isArray(store.wrongIds) && store.wrongIds.indexOf(questionId) === -1) {
       store.wrongIds.unshift(questionId);
     }
     return nextStat;
@@ -288,6 +403,42 @@
 
   function removeWrong(store, questionId) {
     store.wrongIds = store.wrongIds.filter(function (id) { return id !== questionId; });
+  }
+
+  /**
+   * Compute per-group soft weakness boosts (1.0 neutral, up to 1.30x for weak chapters, down to 0.85x for mastered).
+   */
+  function computeGroupWeakBoosts(pool, stats, groupField) {
+    var boosts = Object.create(null);
+    if (!groupField) return boosts;
+    var statMap = stats || {};
+    var agg = Object.create(null);
+    var totalObs = 0;
+    var totalN = 0;
+
+    for (var i = 0; i < pool.length; i++) {
+      var q = pool[i];
+      var g = q[groupField];
+      if (!g) continue;
+      if (!agg[g]) agg[g] = { n: 0, obs: 0 };
+      var s = statMap[q.id];
+      if (s && s.practiceCount > 0) {
+        var o = getObservedMastery(s);
+        agg[g].n += 1;
+        agg[g].obs += o;
+        totalN += 1;
+        totalObs += o;
+      }
+    }
+    if (totalN === 0) return boosts;
+    var globalMean = totalObs / totalN;
+    var keys = Object.keys(agg);
+    for (var k = 0; k < keys.length; k++) {
+      var key = keys[k];
+      var gMean = (agg[key].obs + 4 * globalMean) / (agg[key].n + 4);
+      boosts[key] = clamp(1 + 0.5 * (globalMean - gMean), 0.85, 1.3);
+    }
+    return boosts;
   }
 
   function pickWeightedQuestions(pool, stats, count, rng, opts) {
@@ -298,13 +449,21 @@
     var statMap = stats || {};
     var groupField = opts && opts.groupField ? opts.groupField : null;
     var groupPicked = Object.create(null);
+    var weakBoosts = groupField ? computeGroupWeakBoosts(pool, statMap, groupField) : null;
 
     while (picked.length < limit && candidates.length > 0) {
       var totalWeight = 0;
       var weights = new Array(candidates.length);
       for (var i = 0; i < candidates.length; i++) {
         var item = candidates[i];
-        var w = computeDrawWeight(statMap[item.id], opts);
+        var itemOpts = opts
+          ? {
+              now: opts.now,
+              currentRound: opts.currentRound,
+              weakBoost: weakBoosts && item[groupField] ? weakBoosts[item[groupField]] : 1,
+            }
+          : null;
+        var w = computeDrawWeight(statMap[item.id], itemOpts);
         if (groupField && item[groupField]) {
           var seenInRound = groupPicked[item[groupField]] || 0;
           if (seenInRound > 0) {
@@ -431,13 +590,14 @@
   }
 
   /**
-   * Hierarchical Empirical-Bayes + EWMA Recency + Ebbinghaus Forgetting score predictor:
-   * - Level 1 (Type mean mu_t): shrinks observed question masteries toward guess prior g(t) (k=6)
-   * - Level 2 (Chapter/Group mean mu_{t,c}): shrinks chapter mastery toward mu_t (k=4)
-   * - Level 3 (Question mastery): practiced questions blend observed mastery with mu_{t,c} then decay
-   *   toward guess prior g(t) via Ebbinghaus retention (never lifting items already below g(t)).
-   *   Unpracticed questions inherit mu_{t,c}.
-   * - Uncertainty (scoreMargin): epistemic uncertainty that narrows monotonically with coverage.
+   * 3PL-Rasch Logit Hierarchical Empirical-Bayes + EWMA Recency + FSRS Retention predictor:
+   * - Ability lives in log-odds space above the guessing floor g(t): p = g + (1-g) * sigmoid(theta).
+   * - Level 1 (mu_t -> theta_t): shrinks observed type mean toward g(t) (k=6).
+   * - Level 2 (theta_{t,c}): shrinks chapter/group logit ability toward theta_t (k=4).
+   * - Level 3 (item): practiced items shrink EWMA-blended logit toward theta_{t,c},
+   *   apply mild residual difficulty offset beta_i = 2.2*(D_i - 0.5), then decay above-guess
+   *   knowledge via FSRS power-law retention R_i(dt). Unpracticed items inherit theta_{t,c}.
+   * - Uncertainty: combines finite-sample error and uncovered-chapter spread (narrows monotonically).
    */
   function computeTypeBreakdown(pool, typeSpecs, store, nowMs) {
     var stats = (store && store.stats) || {};
@@ -455,6 +615,7 @@
 
     for (var i = 0; i < typeSpecs.length; i++) {
       var spec = typeSpecs[i];
+      var g = clamp(spec.prior, 0, 0.8);
       var items = pool.filter(function (q) { return q.type === spec.type; });
       var practiced = 0;
       var attempts = 0;
@@ -465,7 +626,8 @@
       for (var j = 0; j < items.length; j++) {
         var q = items[j];
         var gKey = q.chapterId || q.groupId || '__all__';
-        if (!groupAgg[gKey]) groupAgg[gKey] = { n: 0, obsSum: 0 };
+        if (!groupAgg[gKey]) groupAgg[gKey] = { n: 0, total: 0, obsSum: 0 };
+        groupAgg[gKey].total += 1;
 
         var s = stats[q.id];
         if (s && s.practiceCount > 0) {
@@ -481,47 +643,57 @@
         }
       }
 
-      // Level 1: type mean mu_t
-      var muType = (obsSum + K_TYPE * spec.prior) / (practiced + K_TYPE);
+      // Level 1: type mean mu_t -> skill logit theta_t above guessing floor g
+      var muType = (obsSum + K_TYPE * g) / (practiced + K_TYPE);
+      var thetaType = probToSkillLogit(muType, g);
 
-      // Level 2: group/chapter means mu_{t,c}
-      var muGroup = Object.create(null);
+      // Level 2: chapter/group logit abilities theta_{t,c}
+      var thetaGroup = Object.create(null);
       var gKeys = Object.keys(groupAgg);
+      var seenGroups = 0;
       for (var gk = 0; gk < gKeys.length; gk++) {
         var key = gKeys[gk];
-        muGroup[key] = (groupAgg[key].obsSum + K_GROUP * muType) / (groupAgg[key].n + K_GROUP);
+        if (groupAgg[key].n > 0) seenGroups += 1;
+        var gMean = (groupAgg[key].obsSum + K_GROUP * muType) / (groupAgg[key].n + K_GROUP);
+        thetaGroup[key] = (groupAgg[key].n * probToSkillLogit(gMean, g) + K_GROUP * thetaType) / (groupAgg[key].n + K_GROUP);
       }
 
-      // Level 3: expected accuracy over the full pool (practiced + unpracticed)
+      // Level 3: full-pool expectation with residual difficulty + FSRS power-law retention
       var expectedSum = 0;
       for (var m = 0; m < items.length; m++) {
         var item = items[m];
         var igKey = item.chapterId || item.groupId || '__all__';
-        var priorForItem = muGroup[igKey] != null ? muGroup[igKey] : muType;
+        var itemGroupTheta = thetaGroup[igKey] != null ? thetaGroup[igKey] : thetaType;
         var st = stats[item.id];
         if (st && st.practiceCount > 0) {
           var obsM = getObservedMastery(st);
+          var obsTheta = probToSkillLogit(obsM, g);
           var nEff = Math.min(st.practiceCount, 4);
-          var post = (obsM * nEff + priorForItem * 1.0) / (nEff + 1.0);
+          var beta = 2.2 * (getItemDifficulty(st) - 0.5);
+          var postTheta = (nEff * obsTheta + 1.2 * itemGroupTheta) / (nEff + 1.2) - 0.25 * beta;
+          var pNow = obsM < g
+            ? obsM
+            : Math.min(skillLogitToProb(postTheta, g), Math.max(g, obsM + 0.08));
           var retention = estimateRetention(st, now);
-          var decayed = post > spec.prior
-            ? spec.prior + (post - spec.prior) * retention
-            : post;
-          expectedSum += decayed;
+          var pFinal = pNow > g ? g + (pNow - g) * retention : pNow;
+          expectedSum += pFinal;
         } else {
-          expectedSum += priorForItem;
+          expectedSum += skillLogitToProb(itemGroupTheta, g);
         }
       }
 
-      var estRate = items.length > 0 ? expectedSum / items.length : spec.prior;
+      var estRate = items.length > 0 ? expectedSum / items.length : g;
       var coverageRatio = items.length > 0 ? practiced / items.length : 0;
+      var groupCovRatio = gKeys.length > 0 ? seenGroups / gKeys.length : 0;
       var coverage = roundTo(coverageRatio * 100, 1);
       var accuracy = attempts > 0 ? roundTo((correct / attempts) * 100, 1) : null;
       var estScore = roundTo(estRate * spec.maxScore, 1);
 
-      // Epistemic uncertainty half-width (narrows strictly as coverage & sample size grow)
-      var typeSe = spec.maxScore * Math.sqrt((estRate * (1 - estRate)) / (practiced + K_TYPE)) * (0.4 + 0.6 * (1 - coverageRatio));
-      var margin = roundTo(1.28 * typeSe, 1); // ~80% credible half-width
+      // Uncertainty shrinks faster as both item coverage AND chapter coverage improve
+      var typeSe = spec.maxScore
+        * Math.sqrt((estRate * (1 - estRate)) / (practiced + K_TYPE))
+        * (0.35 + 0.45 * (1 - coverageRatio) + 0.2 * (1 - groupCovRatio));
+      var margin = roundTo(1.28 * typeSe, 1);
 
       rows.push({
         type: spec.type,
@@ -563,6 +735,40 @@
         scoreMargin: totalPracticed > 0 ? totalMargin : null,
       },
     };
+  }
+
+  /**
+   * Returns practiced chapters/groups sorted from lowest accuracy to highest (for Home weak-spot badges).
+   */
+  function getWeakestGroups(pool, store, groupField, labelField, limit) {
+    var stats = (store && store.stats) || {};
+    var agg = Object.create(null);
+    for (var i = 0; i < pool.length; i++) {
+      var q = pool[i];
+      var key = q[groupField];
+      if (!key) continue;
+      var s = statLookup(stats, q.id);
+      if (!s) continue;
+      if (!agg[key]) agg[key] = { id: key, label: q[labelField] || key, attempts: 0, correct: 0, practiced: 0 };
+      agg[key].practiced += 1;
+      agg[key].attempts += s.practiceCount || 0;
+      agg[key].correct += s.correctCount || 0;
+    }
+    var list = Object.keys(agg).map(function (k) {
+      var item = agg[k];
+      var acc = item.attempts > 0 ? Math.round((item.correct / item.attempts) * 100) : 0;
+      return { id: item.id, label: item.label, attempts: item.attempts, practiced: item.practiced, accuracy: acc };
+    });
+    list.sort(function (a, b) {
+      if (a.accuracy !== b.accuracy) return a.accuracy - b.accuracy;
+      return b.attempts - a.attempts;
+    });
+    return list.slice(0, limit || 3);
+  }
+
+  function statLookup(stats, id) {
+    var s = stats[id];
+    return s && s.practiceCount > 0 ? s : null;
   }
 
   function shuffleArray(items, rng) {
@@ -616,26 +822,34 @@
     MAX_WEIGHT: MAX_WEIGHT,
     CORRECT_FACTOR: CORRECT_FACTOR,
     WRONG_FACTOR: WRONG_FACTOR,
+    sigmoid: sigmoid,
+    logit: logit,
+    toDayKey: toDayKey,
     getStorageKey: getStorageKey,
     createEmptyStore: createEmptyStore,
     loadStore: loadStore,
     saveStore: saveStore,
     advanceRound: advanceRound,
+    getRecentDailyActivity: getRecentDailyActivity,
     loadTheme: loadTheme,
     saveTheme: saveTheme,
     normalizeAnswerLetters: normalizeAnswerLetters,
     gradeQuestion: gradeQuestion,
     computeQuestionWeight: computeQuestionWeight,
+    getItemDifficulty: getItemDifficulty,
+    getItemStability: getItemStability,
     getObservedMastery: getObservedMastery,
     estimateRetention: estimateRetention,
     computeDrawWeight: computeDrawWeight,
     recordAnswer: recordAnswer,
     removeWrong: removeWrong,
+    computeGroupWeakBoosts: computeGroupWeakBoosts,
     pickWeightedQuestions: pickWeightedQuestions,
     allocateByTypeProportion: allocateByTypeProportion,
     buildProportionalQuiz: buildProportionalQuiz,
     computeOverview: computeOverview,
     computeTypeBreakdown: computeTypeBreakdown,
+    getWeakestGroups: getWeakestGroups,
     shuffleArray: shuffleArray,
     splitEssayPoints: splitEssayPoints,
     formatWeight: formatWeight,

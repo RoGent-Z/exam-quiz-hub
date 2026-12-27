@@ -38,6 +38,7 @@ test('all browser JS scripts parse without syntax errors', () => {
     'shared/shell.js',
     'data/maogai.js',
     'data/english.js',
+    'apps/home.js',
     'apps/maogai.js',
     'apps/english.js',
   ];
@@ -69,7 +70,7 @@ test('Maogai and English modules are strictly minimal (3 tabs), isolated, and su
   assert.ok(mg.includes("removeEventListener('contextmenu', onContextMenu)"));
 
   // Unwanted legacy tabs, rule strip, and noisy card badges removed
-  for (const forbidden of ['收藏夹', '简答背诵', '词汇卡', '拼写默写', '标准模拟卷', '答题历史', 'rule-strip', '抽题权重', 'PC 操作', 'weight-chip', 'weight-delta', '滚轮切题', '右键确认']) {
+  for (const forbidden of ['收藏夹', '简答背诵', '词汇卡', '拼写默写', '标准模拟卷', '答题历史', 'rule-strip', '抽题权重', 'PC 操作', 'weight-chip', 'weight-delta', '滚轮切题', '右键确认', '每轮 \' + QUIZ_SIZE + \' 题']) {
     assert.ok(!mg.includes(forbidden), `Unexpected legacy feature "${forbidden}" in maogai.js`);
     assert.ok(!en.includes(forbidden), `Unexpected legacy feature "${forbidden}" in english.js`);
   }
@@ -80,8 +81,11 @@ test('Maogai and English modules are strictly minimal (3 tabs), isolated, and su
 test('single-site index contains both bank switcher tabs, loads both modules, and pins ?v= to package version', () => {
   const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
   const html = read('index.html');
+  assert.ok(html.includes('data-bank-tab="home"'));
   assert.ok(html.includes('data-bank-tab="maogai"'));
   assert.ok(html.includes('data-bank-tab="english"'));
+  assert.ok(html.includes(`./apps/home.js?v=${pkg.version}`));
+  assert.ok(html.includes(`./apps/home.css?v=${pkg.version}`));
   assert.ok(html.includes(`./apps/maogai.js?v=${pkg.version}`));
   assert.ok(html.includes(`./apps/english.js?v=${pkg.version}`));
   assert.ok(html.includes(`./shared/shell.js?v=${pkg.version}`));

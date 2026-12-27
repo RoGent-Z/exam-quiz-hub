@@ -263,7 +263,6 @@
           '<div class="start-top">' +
             '<div>' +
               '<h1 class="start-title">英语词汇填空</h1>' +
-              '<div class="start-meta">每轮 ' + QUIZ_SIZE + ' 题 · 随机抽取</div>' +
             '</div>' +
             '<div class="start-actions">' +
               (saved
@@ -722,6 +721,20 @@
     mounted = true;
     store = Core.loadStore(BANK_KEY);
     lastNotifiedView = null;
+    if (ctx && ctx.initialView === 'start') {
+      appEl.addEventListener('click', onClick);
+      window.addEventListener('wheel', onWheel, { passive: false });
+      document.addEventListener('keydown', onKeyDown);
+      startRandomRound();
+      return;
+    }
+    if (ctx && ctx.initialView === 'resume' && store.activeSession) {
+      appEl.addEventListener('click', onClick);
+      window.addEventListener('wheel', onWheel, { passive: false });
+      document.addEventListener('keydown', onKeyDown);
+      resumeSession();
+      return;
+    }
     var valid = ['home', 'wrong', 'browse'];
     if (ctx && ctx.initialView && valid.indexOf(ctx.initialView) !== -1) {
       ui.view = ctx.initialView;
