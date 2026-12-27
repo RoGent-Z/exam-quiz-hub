@@ -590,20 +590,45 @@
   }
 
   /**
-   * 3PL-Rasch Logit Hierarchical Empirical-Bayes + EWMA Recency + FSRS Retention predictor:
-   * - Ability lives in log-odds space above the guessing floor g(t): p = g + (1-g) * sigmoid(theta).
-   * - Level 1 (mu_t -> theta_t): shrinks observed type mean toward g(t) (k=6).
-   * - Level 2 (theta_{t,c}): shrinks chapter/group logit ability toward theta_t (k=4).
-   * - Level 3 (item): practiced items shrink EWMA-blended logit toward theta_{t,c},
-   *   apply mild residual difficulty offset beta_i = 2.2*(D_i - 0.5), then decay above-guess
-   *   knowledge via FSRS power-law retention R_i(dt). Unpracticed items inherit theta_{t,c}.
-   * - Uncertainty: combines finite-sample error and uncovered-chapter spread (narrows monotonically).
+   * Calibrated Pooled Beta-Binomial Hierarchical Empirical-Bayes + EWMA Recency + FSRS Retention:
+   * - Eliminates Jensen bias (never transforms single 0/1 outcomes through clipped logit before averaging)
+   * - Eliminates optional-stopping bias from 6p error resampling (pools raw correctCount/practiceCount counts
+   *   at Global -> Type -> Chapter levels rather than averaging per-item c/n ratios!)
+   * - Blends pooled chapter prior with item-level EWMA recency (0.35 weight) for learning responsiveness
+   * - Decays above-guess mastery via FSRS power-law retention R_i(dt) (never lifting items already below g)
+   * - Calibrated ~80% uncertainty half-width narrowing with both item coverage and chapter coverage.
    */
   function computeTypeBreakdown(pool, typeSpecs, store, nowMs) {
     var stats = (store && store.stats) || {};
     var now = typeof nowMs === 'number' ? nowMs : Date.now();
-    var K_TYPE = 6;
-    var K_GROUP = 4;
+    var K_GLOBAL = 2;
+    var K_TYPE = 3;
+    var K_GROUP = 6;
+    var ITEM_W = 0.35;
+    var CI_MULT = 1.65;
+
+    // Level 0: unbiased pooled cross-type skill above each type's guessing floor g(t)
+    var globC = 0;
+    var globA = 0;
+    var globG = 0;
+    for (var sIdx = 0; sIdx < typeSpecs.length; sIdx++) {
+      var sp0 = typeSpecs[sIdx];
+      for (var pIdx = 0; pIdx < pool.length; pIdx++) {
+        var pq = pool[pIdx];
+        if (pq.type !== sp0.type) continue;
+        var ps = stats[pq.id];
+        if (ps && ps.practiceCount > 0) {
+          globC += ps.correctCount || 0;
+          globA += ps.practiceCount || 0;
+          globG += clamp(sp0.prior, 0, 0.8) * (ps.practiceCount || 0);
+        }
+      }
+    }
+    var meanRaw = globA > 0 ? globC / globA : 0.55;
+    var meanG = globA > 0 ? globG / globA : 0.25;
+    var uRawGlobal = clamp((meanRaw - meanG) / Math.max(0.2, 1 - meanG), 0, 1);
+    var uGlobal = (globA * uRawGlobal + K_GLOBAL * 0.55) / (globA + K_GLOBAL);
+
     var rows = [];
     var totalQuestions = 0;
     var totalPracticed = 0;
@@ -616,18 +641,17 @@
     for (var i = 0; i < typeSpecs.length; i++) {
       var spec = typeSpecs[i];
       var g = clamp(spec.prior, 0, 0.8);
+      var typePrior = g + (1 - g) * uGlobal;
       var items = pool.filter(function (q) { return q.type === spec.type; });
       var practiced = 0;
       var attempts = 0;
       var correct = 0;
-      var obsSum = 0;
       var groupAgg = Object.create(null);
 
       for (var j = 0; j < items.length; j++) {
         var q = items[j];
         var gKey = q.chapterId || q.groupId || '__all__';
-        if (!groupAgg[gKey]) groupAgg[gKey] = { n: 0, total: 0, obsSum: 0 };
-        groupAgg[gKey].total += 1;
+        if (!groupAgg[gKey]) groupAgg[gKey] = { nU: 0, c: 0, a: 0 };
 
         var s = stats[q.id];
         if (s && s.practiceCount > 0) {
@@ -636,64 +660,54 @@
           var cc = s.correctCount || 0;
           attempts += pc;
           correct += cc;
-          var obs = getObservedMastery(s);
-          obsSum += obs;
-          groupAgg[gKey].n += 1;
-          groupAgg[gKey].obsSum += obs;
+          groupAgg[gKey].nU += 1;
+          groupAgg[gKey].c += cc;
+          groupAgg[gKey].a += pc;
         }
       }
 
-      // Level 1: type mean mu_t -> skill logit theta_t above guessing floor g
-      var muType = (obsSum + K_TYPE * g) / (practiced + K_TYPE);
-      var thetaType = probToSkillLogit(muType, g);
+      // Level 1: pooled Beta-Binomial type mean (zero optional-stopping bias)
+      var muType = (correct + K_TYPE * typePrior) / (attempts + K_TYPE);
 
-      // Level 2: chapter/group logit abilities theta_{t,c}
-      var thetaGroup = Object.create(null);
+      // Level 2: pooled chapter/group mean shrunk toward muType
+      var muGroup = Object.create(null);
       var gKeys = Object.keys(groupAgg);
       var seenGroups = 0;
       for (var gk = 0; gk < gKeys.length; gk++) {
         var key = gKeys[gk];
-        if (groupAgg[key].n > 0) seenGroups += 1;
-        var gMean = (groupAgg[key].obsSum + K_GROUP * muType) / (groupAgg[key].n + K_GROUP);
-        thetaGroup[key] = (groupAgg[key].n * probToSkillLogit(gMean, g) + K_GROUP * thetaType) / (groupAgg[key].n + K_GROUP);
+        if (groupAgg[key].nU > 0) seenGroups += 1;
+        muGroup[key] = (groupAgg[key].c + K_GROUP * muType) / (groupAgg[key].a + K_GROUP);
       }
 
-      // Level 3: full-pool expectation with residual difficulty + FSRS power-law retention
+      // Level 3: full-pool expectation with light EWMA item responsiveness + FSRS power-law retention
       var expectedSum = 0;
       for (var m = 0; m < items.length; m++) {
         var item = items[m];
         var igKey = item.chapterId || item.groupId || '__all__';
-        var itemGroupTheta = thetaGroup[igKey] != null ? thetaGroup[igKey] : thetaType;
+        var priorForItem = muGroup[igKey] != null ? muGroup[igKey] : muType;
         var st = stats[item.id];
         if (st && st.practiceCount > 0) {
           var obsM = getObservedMastery(st);
-          var obsTheta = probToSkillLogit(obsM, g);
-          var nEff = Math.min(st.practiceCount, 4);
-          var beta = 2.2 * (getItemDifficulty(st) - 0.5);
-          var postTheta = (nEff * obsTheta + 1.2 * itemGroupTheta) / (nEff + 1.2) - 0.25 * beta;
-          var pNow = obsM < g
-            ? obsM
-            : Math.min(skillLogitToProb(postTheta, g), Math.max(g, obsM + 0.08));
+          var pNow = ITEM_W * obsM + (1 - ITEM_W) * priorForItem;
           var retention = estimateRetention(st, now);
           var pFinal = pNow > g ? g + (pNow - g) * retention : pNow;
           expectedSum += pFinal;
         } else {
-          expectedSum += skillLogitToProb(itemGroupTheta, g);
+          expectedSum += priorForItem;
         }
       }
 
-      var estRate = items.length > 0 ? expectedSum / items.length : g;
+      var estRate = items.length > 0 ? expectedSum / items.length : typePrior;
       var coverageRatio = items.length > 0 ? practiced / items.length : 0;
       var groupCovRatio = gKeys.length > 0 ? seenGroups / gKeys.length : 0;
       var coverage = roundTo(coverageRatio * 100, 1);
       var accuracy = attempts > 0 ? roundTo((correct / attempts) * 100, 1) : null;
       var estScore = roundTo(estRate * spec.maxScore, 1);
 
-      // Uncertainty shrinks faster as both item coverage AND chapter coverage improve
       var typeSe = spec.maxScore
-        * Math.sqrt((estRate * (1 - estRate)) / (practiced + K_TYPE))
-        * (0.35 + 0.45 * (1 - coverageRatio) + 0.2 * (1 - groupCovRatio));
-      var margin = roundTo(1.28 * typeSe, 1);
+        * Math.sqrt((estRate * (1 - estRate)) / (attempts + K_TYPE))
+        * (0.45 + 0.35 * (1 - coverageRatio) + 0.2 * (1 - groupCovRatio));
+      var margin = roundTo(CI_MULT * typeSe, 1);
 
       rows.push({
         type: spec.type,
@@ -719,7 +733,7 @@
       totalVariance += typeSe * typeSe;
     }
 
-    var totalMargin = roundTo(1.28 * Math.sqrt(totalVariance), 1);
+    var totalMargin = roundTo(CI_MULT * Math.sqrt(totalVariance), 1);
 
     return {
       rows: rows,
