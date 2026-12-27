@@ -68,13 +68,13 @@ test('Maogai and English modules are strictly minimal (3 tabs), isolated, and su
   assert.ok(mg.includes("addEventListener('contextmenu', onContextMenu)"));
   assert.ok(mg.includes("removeEventListener('contextmenu', onContextMenu)"));
 
-  // Unwanted legacy tabs and instructional rule strip removed
-  for (const forbidden of ['收藏夹', '简答背诵', '词汇卡', '拼写默写', '标准模拟卷', '答题历史', 'rule-strip', '抽题权重', 'PC 操作']) {
+  // Unwanted legacy tabs, rule strip, and noisy card badges removed
+  for (const forbidden of ['收藏夹', '简答背诵', '词汇卡', '拼写默写', '标准模拟卷', '答题历史', 'rule-strip', '抽题权重', 'PC 操作', 'weight-chip', 'weight-delta', '滚轮切题', '右键确认']) {
     assert.ok(!mg.includes(forbidden), `Unexpected legacy feature "${forbidden}" in maogai.js`);
     assert.ok(!en.includes(forbidden), `Unexpected legacy feature "${forbidden}" in english.js`);
   }
-  assert.ok(mg.includes('分题型统计') && mg.includes('加权推测得分'));
-  assert.ok(en.includes('题型统计') && en.includes('加权推测得分'));
+  assert.ok(mg.includes('分题型统计') && mg.includes('加权推测得分') && mg.includes('q.chapter'));
+  assert.ok(en.includes('题型统计') && en.includes('加权推测得分') && en.includes('q.group'));
 });
 
 test('single-site index contains both bank switcher tabs, loads both modules, and pins ?v= to package version', () => {

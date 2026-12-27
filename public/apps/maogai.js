@@ -339,7 +339,6 @@
     var isMulti = q.type === 'multi';
     var selectedArr = Array.isArray(draft) ? draft : (draft ? [draft] : []);
     var optionKeys = Object.keys(q.options || {});
-    var curWeight = Core.computeQuestionWeight(store.stats[q.id]);
     var answeredCount = Object.keys(sess.results).length;
     var isLast = sess.index === sess.itemIds.length - 1;
 
@@ -369,7 +368,6 @@
     var multiSubmitHtml = isMulti && !res
       ? '<div class="multi-bar">' +
           '<button type="button" class="btn btn-primary" data-action="submitMulti" ' + (selectedArr.length === 0 ? 'disabled' : '') + '>确认答案（' + selectedArr.length + '）</button>' +
-          '<span class="stat-meta">在题目卡片内右键也可直接确认</span>' +
         '</div>'
       : '';
 
@@ -382,7 +380,6 @@
         '<div class="feedback-box ' + (res.isCorrect ? 'is-ok' : 'is-bad') + '">' +
           '<div class="feedback-head">' +
             '<span>' + (res.isCorrect ? '回答正确' : '回答有误') + '</span>' +
-            '<span class="weight-delta tabular">' + Core.formatWeight(res.prevWeight) + ' → ' + Core.formatWeight(res.nextWeight) + '</span>' +
           '</div>' +
           '<div class="feedback-body">正确答案：<strong>' + Core.escapeHtml(ansLabel) + '</strong></div>' +
         '</div>';
@@ -416,10 +413,8 @@
             '<div class="browse-item-head">' +
               '<div class="browse-tags">' +
                 '<span class="status-chip mg-type-' + q.type + '">' + TYPE_LABEL[q.type] + '</span>' +
-                '<span class="weight-chip tabular">' + Core.formatWeight(curWeight) + '</span>' +
-                '<span class="stat-meta tabular">#' + q.order + '</span>' +
+                '<span class="quiz-tag quiz-tag-muted">' + Core.escapeHtml(q.chapter) + '</span>' +
               '</div>' +
-              '<span class="stat-meta">' + (isMulti ? '右键确认' : '滚轮切题') + '</span>' +
             '</div>' +
             '<div class="question-stem is-serif">' + Core.escapeHtml(q.title) + '</div>' +
             optionsHtml +
@@ -465,9 +460,8 @@
               '<div class="browse-item-head">' +
                 '<div class="browse-tags">' +
                   '<span class="status-chip mg-type-' + q.type + '">' + TYPE_LABEL[q.type] + '</span>' +
-                  '<span class="stat-meta tabular">#' + q.order + '</span>' +
+                  '<span class="quiz-tag quiz-tag-muted">' + Core.escapeHtml(q.chapter) + '</span>' +
                 '</div>' +
-                '<span class="weight-chip tabular">' + Core.formatWeight(Core.computeQuestionWeight(store.stats[q.id])) + '</span>' +
               '</div>' +
               '<div class="browse-stem">' + Core.escapeHtml(q.title) + '</div>' +
               '<div class="browse-answer-bar">' +
@@ -523,7 +517,6 @@
     var listHtml = filtered.length
       ? '<div class="list-stack">' + filtered.map(function (q) {
           var s = store.stats[q.id] || {};
-          var w = Core.computeQuestionWeight(s);
           var ansStr = q.type === 'judge'
             ? q.options[q.answer]
             : (q.optionCount > 0 ? q.answer + ' · ' + q.answer.split('').map(function (k) { return q.options[k]; }).join('；') : q.answer);
@@ -532,7 +525,7 @@
               '<div class="browse-item-head">' +
                 '<div class="browse-tags">' +
                   '<span class="status-chip mg-type-' + q.type + '">' + TYPE_LABEL[q.type] + '</span>' +
-                  '<span class="weight-chip tabular">' + Core.formatWeight(w) + '</span>' +
+                  '<span class="quiz-tag quiz-tag-muted">' + Core.escapeHtml(q.chapter) + '</span>' +
                   '<span class="stat-meta tabular">错 ' + (s.wrongCount || 0) + ' · 对 ' + (s.correctCount || 0) + '</span>' +
                 '</div>' +
                 '<div class="hero-actions">' +
@@ -595,8 +588,6 @@
 
     var rows = slice.length
       ? slice.map(function (q) {
-          var s = store.stats[q.id];
-          var w = Core.computeQuestionWeight(s);
           var optsHtml = '';
           if (q.optionCount > 0) {
             optsHtml = '<div class="browse-options">' + Object.keys(q.options).map(function (k) {
@@ -621,9 +612,8 @@
             '<div class="browse-item">' +
               '<div class="browse-item-head">' +
                 '<div class="browse-tags">' +
-                  '<span class="stat-meta tabular">#' + q.order + '</span>' +
                   '<span class="status-chip mg-type-' + q.type + '">' + TYPE_LABEL[q.type] + '</span>' +
-                  (OBJECTIVE_TYPES.indexOf(q.type) !== -1 ? '<span class="weight-chip tabular">' + Core.formatWeight(w) + '</span>' : '') +
+                  '<span class="quiz-tag quiz-tag-muted">' + Core.escapeHtml(q.chapter) + '</span>' +
                 '</div>' +
               '</div>' +
               '<div class="browse-stem">' + Core.escapeHtml(q.title) + '</div>' +

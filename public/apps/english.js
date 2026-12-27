@@ -292,7 +292,6 @@
     var res = sess.results[q.id] || null;
     var draft = sess.drafts[q.id];
     var optionKeys = Object.keys(q.options || {});
-    var curWeight = Core.computeQuestionWeight(store.stats[q.id]);
     var answeredCount = Object.keys(sess.results).length;
     var isLast = sess.index === sess.itemIds.length - 1;
 
@@ -323,7 +322,6 @@
         '<div class="feedback-box ' + (res.isCorrect ? 'is-ok' : 'is-bad') + '">' +
           '<div class="feedback-head">' +
             '<span>' + (res.isCorrect ? '回答正确' : '回答有误') + '</span>' +
-            '<span class="weight-delta tabular">' + Core.formatWeight(res.prevWeight) + ' → ' + Core.formatWeight(res.nextWeight) + '</span>' +
           '</div>' +
           '<div class="feedback-body"><strong>' + Core.escapeHtml(q.term) + '</strong> — ' + Core.escapeHtml(q.meaning) + '</div>' +
         '</div>';
@@ -357,10 +355,8 @@
             '<div class="browse-item-head">' +
               '<div class="browse-tags">' +
                 '<span class="quiz-tag">词汇填空</span>' +
-                '<span class="weight-chip tabular">' + Core.formatWeight(curWeight) + '</span>' +
-                '<span class="stat-meta tabular">#' + q.order + '</span>' +
+                '<span class="quiz-tag quiz-tag-muted">' + Core.escapeHtml(q.group) + '</span>' +
               '</div>' +
-              '<span class="stat-meta">滚轮切题</span>' +
             '</div>' +
             '<div class="question-stem en-sentence">' +
               renderBlankSentence(q.title, res ? q.answerText : '', res ? (res.isCorrect ? 'is-ok' : 'is-bad') : '') +
@@ -399,7 +395,6 @@
                   '<span class="en-word-tag">' + Core.escapeHtml(q.term) + '</span>' +
                   '<span class="stat-meta">' + Core.escapeHtml(q.meaning) + '</span>' +
                 '</div>' +
-                '<span class="weight-chip tabular">' + Core.formatWeight(Core.computeQuestionWeight(store.stats[q.id])) + '</span>' +
               '</div>' +
               '<div class="browse-stem" style="font-family:Georgia,serif">' + renderBlankSentence(q.title, q.answerText, 'is-ok') + '</div>' +
               '<div class="browse-answer-bar">' +
@@ -448,12 +443,11 @@
     var listHtml = filtered.length
       ? '<div class="list-stack">' + filtered.map(function (q) {
           var s = store.stats[q.id] || {};
-          var w = Core.computeQuestionWeight(s);
           return (
             '<div class="browse-item">' +
               '<div class="browse-item-head">' +
                 '<div class="browse-tags">' +
-                  '<span class="weight-chip tabular">' + Core.formatWeight(w) + '</span>' +
+                  '<span class="quiz-tag quiz-tag-muted">' + Core.escapeHtml(q.group) + '</span>' +
                   '<span class="stat-meta tabular">错 ' + (s.wrongCount || 0) + ' · 对 ' + (s.correctCount || 0) + '</span>' +
                 '</div>' +
                 '<div class="hero-actions">' +
@@ -504,7 +498,6 @@
 
     var rows = slice.length
       ? slice.map(function (q) {
-          var w = Core.computeQuestionWeight(store.stats[q.id]);
           var optsHtml = '<div class="browse-options">' + Object.keys(q.options).map(function (k) {
             var isAns = ui.browse.showAnswers && k === q.answer;
             return '<div class="browse-opt ' + (isAns ? 'is-answer' : '') + '">' + k + '. ' + Core.escapeHtml(q.options[k]) + '</div>';
@@ -513,9 +506,8 @@
             '<div class="browse-item">' +
               '<div class="browse-item-head">' +
                 '<div class="browse-tags">' +
-                  '<span class="stat-meta tabular">#' + q.order + '</span>' +
                   '<span class="en-word-tag">' + (ui.browse.showAnswers ? Core.escapeHtml(q.term) : '••••') + '</span>' +
-                  '<span class="weight-chip tabular">' + Core.formatWeight(w) + '</span>' +
+                  '<span class="quiz-tag quiz-tag-muted">' + Core.escapeHtml(q.group) + '</span>' +
                 '</div>' +
               '</div>' +
               '<div class="browse-stem" style="font-family:Georgia,serif">' + (ui.browse.showAnswers ? renderBlankSentence(q.title, q.answerText, 'is-ok') : Core.escapeHtml(q.title)) + '</div>' +
