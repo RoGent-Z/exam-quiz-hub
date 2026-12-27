@@ -80,7 +80,15 @@
   }
 
   function startRandomRound() {
-    var built = Core.buildProportionalQuiz(OBJECTIVE_POOL, store.stats, OBJECTIVE_TYPES, QUIZ_SIZE);
+    var roundId = Core.advanceRound(store);
+    var built = Core.buildProportionalQuiz(
+      OBJECTIVE_POOL,
+      store.stats,
+      OBJECTIVE_TYPES,
+      QUIZ_SIZE,
+      Math.random,
+      { now: Date.now(), currentRound: roundId, groupField: 'chapterId' }
+    );
     ui.session = {
       mode: 'random',
       title: '随机刷题',
@@ -258,7 +266,8 @@
       var accText = r.accuracy === null ? '—' : r.accuracy.toFixed(1) + '%';
       var estText = r.estimatedScore === null
         ? '—'
-        : '<strong>' + r.estimatedScore.toFixed(1) + '</strong> <span class="score-den">/ ' + r.maxScore + '</span>';
+        : '<strong>' + r.estimatedScore.toFixed(1) + '</strong> ' +
+          '<span class="score-den">' + (isTotal && r.scoreMargin !== null ? '± ' + r.scoreMargin.toFixed(1) + ' ' : '') + '/ ' + r.maxScore + '</span>';
       return (
         '<tr class="' + (isTotal ? 'is-total-row' : '') + '">' +
           '<td>' + r.label + '</td>' +

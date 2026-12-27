@@ -69,6 +69,6 @@ npm run serve
 
 ## 当前状态
 
-- 当前版本：[v0.0.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.3)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
-- 已按极简三分页结构（随机刷题 / 错题本 / 题库）重构，并移除首页权重/操作文字说明条，替换为分题型统计表（总覆盖率、正确率、加权推测得分）。
-- 自动化测试 `14/14` 通过；已推送并部署至 GitHub Pages。
+- 当前版本：[v0.1.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.1.0)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
+- 智能题目推送与得分率预测已升级为遗忘回访 + 轮次冷却 + 章节均衡 + 层级经验贝叶斯（含 EWMA 近期权重与 `±` 置信误差区间），严格保留基础 `1p / 6p / ×0.9 / ×1.1` 规则。
+- 自动化测试 `15/15` 通过；已推送并部署至 GitHub Pages。

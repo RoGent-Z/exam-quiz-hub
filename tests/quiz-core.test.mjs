@@ -145,51 +145,124 @@ test('splitEssayPoints formats numbered points cleanly', () => {
   assert.ok(out.points[2].startsWith('③'));
 });
 
-test('computeTypeBreakdown reports coverage, accuracy, and Bayesian-weighted projected score out of 100', () => {
-  const pool = [
-    { id: 's1', type: 'single' },
-    { id: 's2', type: 'single' },
-    { id: 'm1', type: 'multi' },
-    { id: 'j1', type: 'judge' },
-  ];
+test('computeTypeBreakdown uses hierarchical Empirical-Bayes, EWMA recency, Ebbinghaus decay, and shrinking margin', () => {
   const specs = [
     { type: 'single', label: '单选题', maxScore: 46, prior: 0.25 },
     { type: 'multi', label: '多选题', maxScore: 32, prior: 0.1 },
     { type: 'judge', label: '判断题', maxScore: 22, prior: 0.5 },
   ];
+  const emptyPool = [
+    { id: 's1', type: 'single', chapterId: 'ch1' },
+    { id: 's2', type: 'single', chapterId: 'ch1' },
+    { id: 'm1', type: 'multi', chapterId: 'ch1' },
+    { id: 'j1', type: 'judge', chapterId: 'ch1' },
+  ];
 
-  const empty = Core.computeTypeBreakdown(pool, specs, { stats: {} });
+  const empty = Core.computeTypeBreakdown(emptyPool, specs, { stats: {} }, 1_000_000);
   assert.equal(empty.total.practiced, 0);
   assert.equal(empty.total.coverage, 0);
   assert.equal(empty.total.accuracy, null);
   assert.equal(empty.total.estimatedScore, null);
   assert.equal(empty.rows[0].estimatedScore, null);
 
-  // s1 answered right once (mastery 1.0), m1 answered wrong once (mastery 0.0)
-  const store = {
-    stats: {
-      s1: { practiceCount: 1, correctCount: 1, wrongCount: 0 },
-      m1: { practiceCount: 1, correctCount: 0, wrongCount: 1 },
-    },
-  };
-  const bd = Core.computeTypeBreakdown(pool, specs, store);
-  assert.equal(bd.rows[0].practiced, 1);
-  assert.equal(bd.rows[0].coverage, 50);
-  assert.equal(bd.rows[0].accuracy, 100);
-  // (1 + 5*0.25) / (1 + 5) * 46 = 17.25 -> 17.3
-  assert.equal(bd.rows[0].estimatedScore, 17.3);
+  // Cross-chapter transfer: unpracticed items in a strong chapter (ch1) must predict higher than weak chapter (ch2)
+  const twoChPool = [];
+  for (let i = 0; i < 10; i++) twoChPool.push({ id: `c1-${i}`, type: 'single', chapterId: 'ch1' });
+  for (let i = 0; i < 10; i++) twoChPool.push({ id: `c2-${i}`, type: 'single', chapterId: 'ch2' });
+  const now = 1_700_000_000_000;
+  const strongOnlyStore = { stats: {} };
+  for (let i = 0; i < 5; i++) {
+    strongOnlyStore.stats[`c1-${i}`] = {
+      practiceCount: 2, correctCount: 2, wrongCount: 0, consecutiveCorrect: 2,
+      ewmaAcc: 1, lastAnsweredAt: now, lastResult: 'correct', weight: 0.81, wrongBoostUsed: false,
+    };
+  }
+  const weakOnlyStore = { stats: {} };
+  for (let i = 0; i < 5; i++) {
+    weakOnlyStore.stats[`c2-${i}`] = {
+      practiceCount: 2, correctCount: 0, wrongCount: 2, consecutiveCorrect: 0,
+      ewmaAcc: 0, lastAnsweredAt: now, lastResult: 'wrong', weight: 6, wrongBoostUsed: true,
+    };
+  }
+  // Test unpracticed ch1 vs unpracticed ch2 inside same user's bank:
+  const mixedStore = { stats: Object.assign({}, strongOnlyStore.stats, weakOnlyStore.stats), wrongIds: [] };
+  const unpracticedCh1 = twoChPool.slice(5, 10);
+  const unpracticedCh2 = twoChPool.slice(15, 20);
+  const bdCh1Mixed = Core.computeTypeBreakdown(twoChPool.slice(0, 10), [specs[0]], mixedStore, now);
+  const bdCh2Mixed = Core.computeTypeBreakdown(twoChPool.slice(10), [specs[0]], mixedStore, now);
+  assert.ok(bdCh1Mixed.rows[0].estimatedScore > bdCh2Mixed.rows[0].estimatedScore);
+  // Check actual unpracticed slice gets higher prior when paired with strong observed siblings
+  const ch1OnlyPred = Core.computeTypeBreakdown(unpracticedCh1.concat(twoChPool.slice(0, 5)), [specs[0]], mixedStore, now);
+  const ch2OnlyPred = Core.computeTypeBreakdown(unpracticedCh2.concat(twoChPool.slice(10, 15)), [specs[0]], mixedStore, now);
+  assert.ok(ch1OnlyPred.rows[0].estimatedScore > ch2OnlyPred.rows[0].estimatedScore);
 
-  assert.equal(bd.rows[1].practiced, 1);
-  assert.equal(bd.rows[1].coverage, 100);
-  assert.equal(bd.rows[1].accuracy, 0);
-  // (0 + 5*0.1) / (1 + 5) * 32 = 2.666... -> 2.7
-  assert.equal(bd.rows[1].estimatedScore, 2.7);
+  // Recency: wrong then 3 consecutive right predicts higher than 3 right then wrong
+  const improvingStore = { stats: {}, wrongIds: [] };
+  Core.recordAnswer(improvingStore, 's1', false, now);
+  Core.recordAnswer(improvingStore, 's1', true, now + 100);
+  Core.recordAnswer(improvingStore, 's1', true, now + 200);
+  Core.recordAnswer(improvingStore, 's1', true, now + 300);
 
-  // Untested type stays null individually, total uses prior baseline (0.5 * 22 = 11)
-  assert.equal(bd.rows[2].estimatedScore, null);
-  assert.equal(bd.total.practiced, 2);
-  assert.equal(bd.total.coverage, 50);
-  assert.equal(bd.total.accuracy, 50);
-  assert.equal(bd.total.maxScore, 100);
-  assert.equal(bd.total.estimatedScore, 30.9);
+  const slippingStore = { stats: {}, wrongIds: [] };
+  Core.recordAnswer(slippingStore, 's1', true, now);
+  Core.recordAnswer(slippingStore, 's1', true, now + 100);
+  Core.recordAnswer(slippingStore, 's1', true, now + 200);
+  Core.recordAnswer(slippingStore, 's1', false, now + 300);
+
+  const bdImp = Core.computeTypeBreakdown([{ id: 's1', type: 'single', chapterId: 'ch1' }], [specs[0]], improvingStore, now + 400);
+  const bdSlip = Core.computeTypeBreakdown([{ id: 's1', type: 'single', chapterId: 'ch1' }], [specs[0]], slippingStore, now + 400);
+  assert.ok(bdImp.rows[0].estimatedScore > bdSlip.rows[0].estimatedScore);
+
+  // Ebbinghaus forgetting: 30 days later a streak=1 mastered item decays downward toward prior (never below)
+  const freshDecay = Core.computeTypeBreakdown([{ id: 'c1-0', type: 'single', chapterId: 'ch1' }], [specs[0]], strongOnlyStore, now);
+  const oldDecay = Core.computeTypeBreakdown([{ id: 'c1-0', type: 'single', chapterId: 'ch1' }], [specs[0]], strongOnlyStore, now + 30 * 86400000);
+  assert.ok(oldDecay.rows[0].estimatedScore < freshDecay.rows[0].estimatedScore);
+
+  // Item below random-guess prior must NOT be artificially lifted by forgetting
+  const badFresh = Core.computeTypeBreakdown([{ id: 'c2-0', type: 'single', chapterId: 'ch2' }], [specs[0]], weakOnlyStore, now);
+  const badOld = Core.computeTypeBreakdown([{ id: 'c2-0', type: 'single', chapterId: 'ch2' }], [specs[0]], weakOnlyStore, now + 30 * 86400000);
+  assert.equal(badOld.rows[0].estimatedScore, badFresh.rows[0].estimatedScore);
+
+  // Uncertainty margin narrows as coverage increases (5/20 vs 20/20)
+  const fullStore = { stats: {} };
+  for (let i = 0; i < 20; i++) {
+    fullStore.stats[twoChPool[i].id] = {
+      practiceCount: 2, correctCount: i % 5 === 0 ? 0 : 2, wrongCount: i % 5 === 0 ? 2 : 0,
+      consecutiveCorrect: i % 5 === 0 ? 0 : 2, ewmaAcc: i % 5 === 0 ? 0 : 1, lastAnsweredAt: now,
+    };
+  }
+  const sparseBd = Core.computeTypeBreakdown(twoChPool, [specs[0]], mixedStore, now);
+  const fullBd = Core.computeTypeBreakdown(twoChPool, [specs[0]], fullStore, now);
+  assert.ok(fullBd.total.scoreMargin < sparseBd.total.scoreMargin);
+});
+
+test('smart scheduler applies spacing decay and round cooldown while preserving exact stored base weight', () => {
+  const now = 1_700_000_000_000;
+  const recentCorrect = { practiceCount: 1, correctCount: 1, wrongCount: 0, consecutiveCorrect: 1, weight: 0.9, lastAnsweredAt: now, lastRoundId: 4 };
+  const oldCorrect = { practiceCount: 1, correctCount: 1, wrongCount: 0, consecutiveCorrect: 1, weight: 0.9, lastAnsweredAt: now - 14 * 86400000, lastRoundId: 1 };
+
+  // Stored base weight stays exact 0.9p for both
+  assert.equal(Core.computeQuestionWeight(recentCorrect), 0.9);
+  assert.equal(Core.computeQuestionWeight(oldCorrect), 0.9);
+
+  // Draw weight boosts older forgotten item and cools down just-seen item
+  const recentDraw = Core.computeDrawWeight(recentCorrect, { now, currentRound: 5 });
+  const oldDraw = Core.computeDrawWeight(oldCorrect, { now, currentRound: 5 });
+  assert.ok(oldDraw > 0.9);
+  assert.ok(recentDraw < 0.9);
+  assert.ok(oldDraw > recentDraw);
+
+  // Draw weight never exceeds 6p cap
+  const maxed = { practiceCount: 2, correctCount: 0, wrongCount: 2, consecutiveCorrect: 0, weight: 6, lastAnsweredAt: now - 30 * 86400000, lastRoundId: 0 };
+  assert.equal(Core.computeDrawWeight(maxed, { now, currentRound: 5 }), 6);
+
+  // Soft diversity spreads a draw across chapters instead of clustering into one
+  const pool = [];
+  for (let i = 0; i < 10; i++) pool.push({ id: `a-${i}`, type: 'single', chapterId: 'chA' });
+  for (let i = 0; i < 10; i++) pool.push({ id: `b-${i}`, type: 'single', chapterId: 'chB' });
+  let seed = 42;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const picked = Core.pickWeightedQuestions(pool, {}, 10, rng, { now, currentRound: 1, groupField: 'chapterId' });
+  const chACount = picked.filter((q) => q.chapterId === 'chA').length;
+  assert.ok(chACount >= 3 && chACount <= 7, `Expected balanced draw, got chA=${chACount}`);
 });

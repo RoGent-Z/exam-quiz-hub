@@ -8,9 +8,18 @@
   var MAX_WEIGHT = 6;  // 6p
   var CORRECT_FACTOR = 0.9;
   var WRONG_FACTOR = 1.1;
+  var MS_PER_DAY = 86400000;
+  var EWMA_ALPHA = 0.45;
+  var COOLDOWN_FACTOR = 0.65;
+  var DIVERSITY_PENALTY = 0.25;
+
+  function roundTo(val, digits) {
+    var factor = Math.pow(10, digits);
+    return Math.round(val * factor) / factor;
+  }
 
   function roundWeight(val) {
-    return Math.round(val * 1e6) / 1e6;
+    return roundTo(val, 6);
   }
 
   function getStorageKey(bankKey) {
@@ -19,8 +28,9 @@
 
   function createEmptyStore(bankKey) {
     return {
-      version: 2,
+      version: 3,
       bankKey: bankKey,
+      roundCount: 0,
       stats: {},
       wrongIds: [],
       activeSession: null,
@@ -62,8 +72,9 @@
       var parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return empty;
       return {
-        version: 2,
+        version: 3,
         bankKey: bankKey,
+        roundCount: Math.max(0, Math.floor(Number(parsed.roundCount) || 0)),
         stats: parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {},
         wrongIds: Array.isArray(parsed.wrongIds) ? uniqueStrings(parsed.wrongIds) : [],
         activeSession: parsed.activeSession && typeof parsed.activeSession === 'object' ? parsed.activeSession : null,
@@ -82,6 +93,11 @@
     } catch (_) {
       return false;
     }
+  }
+
+  function advanceRound(store) {
+    store.roundCount = Math.max(0, Math.floor(Number(store.roundCount) || 0)) + 1;
+    return store.roundCount;
   }
 
   function loadTheme(storage) {
@@ -138,7 +154,7 @@
   }
 
   /**
-   * Exact probability weight (in units of p):
+   * Exact stored base probability weight (in units of p):
    * - Unpracticed: 1p
    * - First-ever wrong answer (highest priority, once per question): jump to 6p
    * - Every correct answer: current * 0.9
@@ -149,7 +165,6 @@
     if (typeof stat.weight === 'number' && isFinite(stat.weight) && stat.weight > 0) {
       return roundWeight(Math.min(MAX_WEIGHT, stat.weight));
     }
-    // Migrate legacy stats saved without explicit weight field
     var wrongCount = stat.wrongCount || 0;
     var correctCount = stat.correctCount || 0;
     if (wrongCount > 0) {
@@ -157,6 +172,69 @@
       return roundWeight(Math.min(MAX_WEIGHT, migrated));
     }
     return roundWeight(Math.max(1e-6, BASE_WEIGHT * Math.pow(CORRECT_FACTOR, correctCount)));
+  }
+
+  function getObservedMastery(stat) {
+    if (!stat || !stat.practiceCount) return null;
+    var pc = stat.practiceCount || 0;
+    var cc = stat.correctCount || 0;
+    var emp = cc / pc;
+    var ewma;
+    if (typeof stat.ewmaAcc === 'number' && isFinite(stat.ewmaAcc)) {
+      ewma = Math.max(0, Math.min(1, stat.ewmaAcc));
+    } else if (stat.lastResult === 'correct') {
+      ewma = Math.min(1, emp * 0.7 + 0.3);
+    } else if (stat.lastResult === 'wrong') {
+      ewma = emp * 0.7;
+    } else {
+      ewma = emp;
+    }
+    return 0.55 * ewma + 0.45 * emp;
+  }
+
+  /**
+   * Ebbinghaus memory stability (days) and retention R(dt) in (0, 1].
+   */
+  function estimateRetention(stat, nowMs) {
+    if (!stat || !stat.practiceCount) return 0;
+    var ts = Number(stat.lastAnsweredAt) || 0;
+    if (!ts || !nowMs || nowMs <= ts) return 1;
+    var days = (nowMs - ts) / MS_PER_DAY;
+    var streak = Math.max(0, Number(stat.consecutiveCorrect) || 0);
+    var stabilityDays = stat.lastResult === 'wrong'
+      ? 0.5
+      : 1.5 * Math.pow(1.9, Math.min(streak, 5));
+    return Math.exp(-days / stabilityDays);
+  }
+
+  /**
+   * Effective scheduling weight at draw time:
+   * preserves exact baseWeight (1p / 6p / 0.9x / 1.1x cap 6p) while applying:
+   * - gentle Ebbinghaus spacing revisit boost (1.0x..1.5x) when older items decay
+   * - mild cooldown (0.65x) for items answered in the immediately preceding round
+   * Always bounded to MAX_WEIGHT (6p).
+   */
+  function computeDrawWeight(stat, opts) {
+    var base = computeQuestionWeight(stat);
+    if (!stat || !stat.practiceCount || !opts) return base;
+    var effective = base;
+
+    if (typeof opts.now === 'number' && opts.now > 0) {
+      var retention = estimateRetention(stat, opts.now);
+      var spacingBoost = 1 + 0.5 * (1 - retention);
+      effective *= spacingBoost;
+    }
+
+    if (
+      typeof opts.currentRound === 'number' &&
+      opts.currentRound > 0 &&
+      typeof stat.lastRoundId === 'number' &&
+      opts.currentRound - stat.lastRoundId <= 1
+    ) {
+      effective *= COOLDOWN_FACTOR;
+    }
+
+    return roundWeight(Math.min(MAX_WEIGHT, Math.max(1e-6, effective)));
   }
 
   function recordAnswer(store, questionId, isCorrect, now) {
@@ -168,7 +246,6 @@
 
     if (!isCorrect) {
       if (!boostUsed) {
-        // First wrong answer: highest-priority one-time boost to 6p
         nextWeight = MAX_WEIGHT;
         boostUsed = true;
       } else {
@@ -178,13 +255,27 @@
       nextWeight = currentWeight * CORRECT_FACTOR;
     }
 
+    var y = isCorrect ? 1 : 0;
+    var prevEwma = prev && typeof prev.ewmaAcc === 'number' && isFinite(prev.ewmaAcc)
+      ? prev.ewmaAcc
+      : (prev && prev.practiceCount ? (prev.correctCount || 0) / prev.practiceCount : y);
+    var nextEwma = prev && prev.practiceCount
+      ? EWMA_ALPHA * y + (1 - EWMA_ALPHA) * prevEwma
+      : y;
+
+    var prevStreak = prev && typeof prev.consecutiveCorrect === 'number' ? prev.consecutiveCorrect : 0;
+    var nextStreak = isCorrect ? prevStreak + 1 : 0;
+
     var nextStat = {
       practiceCount: (prev && prev.practiceCount ? prev.practiceCount : 0) + 1,
       correctCount: (prev && prev.correctCount ? prev.correctCount : 0) + (isCorrect ? 1 : 0),
       wrongCount: (prev && prev.wrongCount ? prev.wrongCount : 0) + (isCorrect ? 0 : 1),
+      consecutiveCorrect: nextStreak,
+      ewmaAcc: roundTo(nextEwma, 4),
       weight: roundWeight(nextWeight),
       wrongBoostUsed: boostUsed,
       lastAnsweredAt: ts,
+      lastRoundId: Math.max(0, Math.floor(Number(store.roundCount) || 0)),
       lastResult: isCorrect ? 'correct' : 'wrong',
     };
     store.stats[questionId] = nextStat;
@@ -199,18 +290,27 @@
     store.wrongIds = store.wrongIds.filter(function (id) { return id !== questionId; });
   }
 
-  function pickWeightedQuestions(pool, stats, count, rng) {
+  function pickWeightedQuestions(pool, stats, count, rng, opts) {
     var rand = typeof rng === 'function' ? rng : Math.random;
     var limit = Math.max(0, Math.min(count == null ? pool.length : count, pool.length));
     var candidates = pool.slice();
     var picked = [];
     var statMap = stats || {};
+    var groupField = opts && opts.groupField ? opts.groupField : null;
+    var groupPicked = Object.create(null);
 
     while (picked.length < limit && candidates.length > 0) {
       var totalWeight = 0;
       var weights = new Array(candidates.length);
       for (var i = 0; i < candidates.length; i++) {
-        var w = computeQuestionWeight(statMap[candidates[i].id]);
+        var item = candidates[i];
+        var w = computeDrawWeight(statMap[item.id], opts);
+        if (groupField && item[groupField]) {
+          var seenInRound = groupPicked[item[groupField]] || 0;
+          if (seenInRound > 0) {
+            w *= 1 / (1 + DIVERSITY_PENALTY * seenInRound);
+          }
+        }
         weights[i] = w;
         totalWeight += w;
       }
@@ -223,16 +323,16 @@
           break;
         }
       }
-      picked.push(candidates[chosenIdx]);
+      var chosen = candidates[chosenIdx];
+      picked.push(chosen);
+      if (groupField && chosen[groupField]) {
+        groupPicked[chosen[groupField]] = (groupPicked[chosen[groupField]] || 0) + 1;
+      }
       candidates.splice(chosenIdx, 1);
     }
     return picked;
   }
 
-  /**
-   * Allocate targetCount across question types proportionally (largest-remainder method).
-   * Example: { single: 586, multi: 399, judge: 293 }, 50 -> { single: 23, multi: 16, judge: 11 }.
-   */
   function allocateByTypeProportion(typeCounts, targetCount) {
     var keys = Object.keys(typeCounts).filter(function (k) { return typeCounts[k] > 0; });
     var totalPool = keys.reduce(function (sum, k) { return sum + typeCounts[k]; }, 0);
@@ -265,7 +365,7 @@
     return allocation;
   }
 
-  function buildProportionalQuiz(pool, stats, typeOrder, targetCount, rng) {
+  function buildProportionalQuiz(pool, stats, typeOrder, targetCount, rng, opts) {
     var presentTypes = [];
     var typeCounts = {};
     for (var i = 0; i < typeOrder.length; i++) {
@@ -277,9 +377,11 @@
       }
     }
     if (presentTypes.length <= 1) {
+      var alloc = {};
+      if (presentTypes.length === 1) alloc[presentTypes[0]] = Math.min(targetCount, pool.length);
       return {
-        allocation: presentTypes.length === 1 ? (function () { var o = {}; o[presentTypes[0]] = Math.min(targetCount, pool.length); return o; })() : {},
-        items: pickWeightedQuestions(pool, stats, targetCount, rng),
+        allocation: alloc,
+        items: pickWeightedQuestions(pool, stats, targetCount, rng, opts),
       };
     }
 
@@ -287,7 +389,7 @@
     var selected = [];
     presentTypes.forEach(function (t) {
       var group = pool.filter(function (q) { return q.type === t; });
-      var chosen = pickWeightedQuestions(group, stats, allocation[t], rng);
+      var chosen = pickWeightedQuestions(group, stats, allocation[t], rng, opts);
       for (var j = 0; j < chosen.length; j++) {
         selected.push(chosen[j]);
       }
@@ -328,6 +430,141 @@
     };
   }
 
+  /**
+   * Hierarchical Empirical-Bayes + EWMA Recency + Ebbinghaus Forgetting score predictor:
+   * - Level 1 (Type mean mu_t): shrinks observed question masteries toward guess prior g(t) (k=6)
+   * - Level 2 (Chapter/Group mean mu_{t,c}): shrinks chapter mastery toward mu_t (k=4)
+   * - Level 3 (Question mastery): practiced questions blend observed mastery with mu_{t,c} then decay
+   *   toward guess prior g(t) via Ebbinghaus retention (never lifting items already below g(t)).
+   *   Unpracticed questions inherit mu_{t,c}.
+   * - Uncertainty (scoreMargin): epistemic uncertainty that narrows monotonically with coverage.
+   */
+  function computeTypeBreakdown(pool, typeSpecs, store, nowMs) {
+    var stats = (store && store.stats) || {};
+    var now = typeof nowMs === 'number' ? nowMs : Date.now();
+    var K_TYPE = 6;
+    var K_GROUP = 4;
+    var rows = [];
+    var totalQuestions = 0;
+    var totalPracticed = 0;
+    var totalAttempts = 0;
+    var totalCorrect = 0;
+    var totalMaxScore = 0;
+    var totalEstScore = 0;
+    var totalVariance = 0;
+
+    for (var i = 0; i < typeSpecs.length; i++) {
+      var spec = typeSpecs[i];
+      var items = pool.filter(function (q) { return q.type === spec.type; });
+      var practiced = 0;
+      var attempts = 0;
+      var correct = 0;
+      var obsSum = 0;
+      var groupAgg = Object.create(null);
+
+      for (var j = 0; j < items.length; j++) {
+        var q = items[j];
+        var gKey = q.chapterId || q.groupId || '__all__';
+        if (!groupAgg[gKey]) groupAgg[gKey] = { n: 0, obsSum: 0 };
+
+        var s = stats[q.id];
+        if (s && s.practiceCount > 0) {
+          practiced += 1;
+          var pc = s.practiceCount || 0;
+          var cc = s.correctCount || 0;
+          attempts += pc;
+          correct += cc;
+          var obs = getObservedMastery(s);
+          obsSum += obs;
+          groupAgg[gKey].n += 1;
+          groupAgg[gKey].obsSum += obs;
+        }
+      }
+
+      // Level 1: type mean mu_t
+      var muType = (obsSum + K_TYPE * spec.prior) / (practiced + K_TYPE);
+
+      // Level 2: group/chapter means mu_{t,c}
+      var muGroup = Object.create(null);
+      var gKeys = Object.keys(groupAgg);
+      for (var gk = 0; gk < gKeys.length; gk++) {
+        var key = gKeys[gk];
+        muGroup[key] = (groupAgg[key].obsSum + K_GROUP * muType) / (groupAgg[key].n + K_GROUP);
+      }
+
+      // Level 3: expected accuracy over the full pool (practiced + unpracticed)
+      var expectedSum = 0;
+      for (var m = 0; m < items.length; m++) {
+        var item = items[m];
+        var igKey = item.chapterId || item.groupId || '__all__';
+        var priorForItem = muGroup[igKey] != null ? muGroup[igKey] : muType;
+        var st = stats[item.id];
+        if (st && st.practiceCount > 0) {
+          var obsM = getObservedMastery(st);
+          var nEff = Math.min(st.practiceCount, 4);
+          var post = (obsM * nEff + priorForItem * 1.0) / (nEff + 1.0);
+          var retention = estimateRetention(st, now);
+          var decayed = post > spec.prior
+            ? spec.prior + (post - spec.prior) * retention
+            : post;
+          expectedSum += decayed;
+        } else {
+          expectedSum += priorForItem;
+        }
+      }
+
+      var estRate = items.length > 0 ? expectedSum / items.length : spec.prior;
+      var coverageRatio = items.length > 0 ? practiced / items.length : 0;
+      var coverage = roundTo(coverageRatio * 100, 1);
+      var accuracy = attempts > 0 ? roundTo((correct / attempts) * 100, 1) : null;
+      var estScore = roundTo(estRate * spec.maxScore, 1);
+
+      // Epistemic uncertainty half-width (narrows strictly as coverage & sample size grow)
+      var typeSe = spec.maxScore * Math.sqrt((estRate * (1 - estRate)) / (practiced + K_TYPE)) * (0.4 + 0.6 * (1 - coverageRatio));
+      var margin = roundTo(1.28 * typeSe, 1); // ~80% credible half-width
+
+      rows.push({
+        type: spec.type,
+        label: spec.label,
+        total: items.length,
+        practiced: practiced,
+        coverage: coverage,
+        attempts: attempts,
+        correct: correct,
+        accuracy: accuracy,
+        maxScore: spec.maxScore,
+        estimatedRate: estRate,
+        estimatedScore: practiced > 0 ? estScore : null,
+        scoreMargin: practiced > 0 ? margin : null,
+      });
+
+      totalQuestions += items.length;
+      totalPracticed += practiced;
+      totalAttempts += attempts;
+      totalCorrect += correct;
+      totalMaxScore += spec.maxScore;
+      totalEstScore += estRate * spec.maxScore;
+      totalVariance += typeSe * typeSe;
+    }
+
+    var totalMargin = roundTo(1.28 * Math.sqrt(totalVariance), 1);
+
+    return {
+      rows: rows,
+      total: {
+        total: totalQuestions,
+        practiced: totalPracticed,
+        coverage: totalQuestions > 0 ? roundTo((totalPracticed / totalQuestions) * 100, 1) : 0,
+        attempts: totalAttempts,
+        correct: totalCorrect,
+        accuracy: totalAttempts > 0 ? roundTo((totalCorrect / totalAttempts) * 100, 1) : null,
+        maxScore: totalMaxScore,
+        estimatedScore: totalPracticed > 0 ? roundTo(totalEstScore, 1) : null,
+        scoreMargin: totalPracticed > 0 ? totalMargin : null,
+      },
+    };
+  }
+
   function shuffleArray(items, rng) {
     var rand = typeof rng === 'function' ? rng : Math.random;
     var arr = items.slice();
@@ -357,89 +594,10 @@
     return { intro: intro, points: points };
   }
 
-  /**
-   * Compute per-type coverage, attempt accuracy, and weighted projected score (out of 100 total).
-   * typeSpecs: [{ type, label, maxScore, prior }] e.g. Maogai: single(46, 0.25), multi(32, 0.10), judge(22, 0.50).
-   * Bayesian smoothing (k=5) keeps tiny samples honest while converging smoothly as coverage rises.
-   */
-  function computeTypeBreakdown(pool, typeSpecs, store) {
-    var stats = (store && store.stats) || {};
-    var K = 5;
-    var rows = [];
-    var totalQuestions = 0;
-    var totalPracticed = 0;
-    var totalAttempts = 0;
-    var totalCorrect = 0;
-    var totalMaxScore = 0;
-    var totalEstScore = 0;
-
-    for (var i = 0; i < typeSpecs.length; i++) {
-      var spec = typeSpecs[i];
-      var items = pool.filter(function (q) { return q.type === spec.type; });
-      var practiced = 0;
-      var attempts = 0;
-      var correct = 0;
-      var masterySum = 0;
-
-      for (var j = 0; j < items.length; j++) {
-        var s = stats[items[j].id];
-        if (s && s.practiceCount > 0) {
-          practiced += 1;
-          var pc = s.practiceCount || 0;
-          var cc = s.correctCount || 0;
-          attempts += pc;
-          correct += cc;
-          masterySum += cc / pc;
-        }
-      }
-
-      var coverage = items.length > 0 ? Math.round((practiced / items.length) * 1000) / 10 : 0;
-      var accuracy = attempts > 0 ? Math.round((correct / attempts) * 1000) / 10 : null;
-      var estRate = (masterySum + K * spec.prior) / (practiced + K);
-      var estScore = Math.round(estRate * spec.maxScore * 10) / 10;
-
-      rows.push({
-        type: spec.type,
-        label: spec.label,
-        total: items.length,
-        practiced: practiced,
-        coverage: coverage,
-        attempts: attempts,
-        correct: correct,
-        accuracy: accuracy,
-        maxScore: spec.maxScore,
-        estimatedScore: practiced > 0 ? estScore : null,
-        _rawEstScore: estRate * spec.maxScore,
-      });
-
-      totalQuestions += items.length;
-      totalPracticed += practiced;
-      totalAttempts += attempts;
-      totalCorrect += correct;
-      totalMaxScore += spec.maxScore;
-      totalEstScore += estRate * spec.maxScore;
-    }
-
-    return {
-      rows: rows,
-      total: {
-        total: totalQuestions,
-        practiced: totalPracticed,
-        coverage: totalQuestions > 0 ? Math.round((totalPracticed / totalQuestions) * 1000) / 10 : 0,
-        attempts: totalAttempts,
-        correct: totalCorrect,
-        accuracy: totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 1000) / 10 : null,
-        maxScore: totalMaxScore,
-        estimatedScore: totalPracticed > 0 ? Math.round(totalEstScore * 10) / 10 : null,
-      },
-    };
-  }
-
   function formatWeight(w) {
     var val = Number(w);
     if (!isFinite(val) || val <= 0) return '1p';
-    var rounded = Math.round(val * 100) / 100;
-    return rounded + 'p';
+    return roundTo(val, 2) + 'p';
   }
 
   function escapeHtml(str) {
@@ -462,11 +620,15 @@
     createEmptyStore: createEmptyStore,
     loadStore: loadStore,
     saveStore: saveStore,
+    advanceRound: advanceRound,
     loadTheme: loadTheme,
     saveTheme: saveTheme,
     normalizeAnswerLetters: normalizeAnswerLetters,
     gradeQuestion: gradeQuestion,
     computeQuestionWeight: computeQuestionWeight,
+    getObservedMastery: getObservedMastery,
+    estimateRetention: estimateRetention,
+    computeDrawWeight: computeDrawWeight,
     recordAnswer: recordAnswer,
     removeWrong: removeWrong,
     pickWeightedQuestions: pickWeightedQuestions,
