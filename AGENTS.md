@@ -25,6 +25,11 @@
 - 运行测试：`npm test`
 - 本地预览：`npm run serve`
 
+## 版本发布规则
+
+- 仓库从 `v0.0.1` 起维护版本树（详见 [CHANGELOG.md](CHANGELOG.md)）。
+- 每次发版同步更新 `package.json` 的 `version`、`CHANGELOG.md`、带附注的 Git 标签 `vX.Y.Z` 及 GitHub Release。
+
 ## 验证标准
 
 - [ ] `npm run build:data` 无报错且与 `public/data/` 一致
