@@ -28,7 +28,7 @@
 ## 版本发布规则
 
 - 仓库从 `v0.0.1` 起维护版本树（详见 [CHANGELOG.md](CHANGELOG.md)）。
-- 每次发版同步更新 `package.json` 的 `version`、`CHANGELOG.md`、带附注的 Git 标签 `vX.Y.Z` 及 GitHub Release。
+- 每次发版同步更新 `package.json` 的 `version`、`public/index.html` 的 `?v=X.Y.Z` 缓存参数、`CHANGELOG.md`、带附注的 Git 标签 `vX.Y.Z` 及 GitHub Release。
 
 ## 验证标准
 

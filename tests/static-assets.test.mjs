@@ -77,11 +77,14 @@ test('Maogai and English modules are strictly minimal (3 tabs), isolated, and su
   assert.ok(en.includes('题型统计') && en.includes('加权推测得分'));
 });
 
-test('single-site index contains both bank switcher tabs and loads both modules', () => {
+test('single-site index contains both bank switcher tabs, loads both modules, and pins ?v= to package version', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
   const html = read('index.html');
   assert.ok(html.includes('data-bank-tab="maogai"'));
   assert.ok(html.includes('data-bank-tab="english"'));
-  assert.ok(html.includes('./apps/maogai.js'));
-  assert.ok(html.includes('./apps/english.js'));
-  assert.ok(html.includes('./shared/shell.js'));
+  assert.ok(html.includes(`./apps/maogai.js?v=${pkg.version}`));
+  assert.ok(html.includes(`./apps/english.js?v=${pkg.version}`));
+  assert.ok(html.includes(`./shared/shell.js?v=${pkg.version}`));
+  assert.ok(html.includes(`./shared/tokens.css?v=${pkg.version}`));
+  assert.ok(html.includes(`./shared/quiz-core.js?v=${pkg.version}`));
 });
