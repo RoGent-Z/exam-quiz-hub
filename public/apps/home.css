@@ -604,6 +604,10 @@ html[data-bank="home"][data-theme="dark"] {
   font-weight: 700;
 }
 
+.home-cards-grid.has-custom-courses {
+  margin-bottom: var(--space-5);
+}
+
 /* Custom courses grid & quiet bottom actions */
 .home-custom-grid {
   display: grid;
@@ -672,6 +676,15 @@ html[data-bank="home"][data-theme="dark"] {
 
   .home-cards-grid {
     grid-template-columns: 1fr;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+  }
+
+  .home-cards-grid.has-custom-courses {
+    margin-bottom: var(--space-4);
+  }
+
+  .home-custom-grid {
     gap: var(--space-4);
     margin-bottom: var(--space-5);
   }

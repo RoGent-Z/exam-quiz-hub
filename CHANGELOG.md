@@ -12,7 +12,8 @@
 
 | 版本 | 日期 | 标签 / Release | 提交 | 主要内容 |
 | --- | --- | --- | --- | --- |
-| v0.6.1 | 2026-12-28 | [v0.6.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.6.1) | `main` | 章节掌握条固定单排等比缩放（移除 10 列写死与 12 章截断，自适应任意章数不换行），浏览器标签图标背景改为白色 |
+| v0.6.2 | 2026-12-28 | [v0.6.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.6.2) | `main` | 统一首页课程卡片横纵间距：存在自定义课程时，首排与自定义排之间距由 `40px` 调整为 `28px`（移动端 `18px`），与卡间横向间距一致（与下方统计带仍保持分区留白） |
+| v0.6.1 | 2026-12-28 | [v0.6.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.6.1) | `2bcc197` | 章节掌握条固定单排等比缩放（移除 10 列写死与 12 章截断，自适应任意章数不换行），浏览器标签图标背景改为白色 |
 | v0.6.0 | 2026-12-28 | [v0.6.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.6.0) | `7f78138` | 支持自定义课程卡片与 `youji-bank-v1` 标准协议：共享同源 IndexedDB（`youji-shared-banks`）、通用课程引擎 `custom-bank.js`、8 套预校准书卷色板与自定义 WCAG 配色、首页拖拽/点击 `导入 JSON` 及 `题库工坊 ↗` 互跳（支持 `#imported/<key>` 跳转即加载） |
 | v0.5.4 | 2026-12-28 | [v0.5.4](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.4) | `2c2cae8` | 继续放大桌面端 Logo（双竖条 `6×22px → 7×27px`、字号 `19px → 23px`、顶栏 `54px → 60px`，移动端维持 `6×22px`） |
 | v0.5.3 | 2026-12-28 | [v0.5.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.3) | `902d292` | 顶栏 Logo 适度放大（双竖条 `5×17px → 6×22px`、字号 `16.5px → 19px`），英语题库展示名统一改为「基础学术英语」（窄屏缩写保留 `英语`） |

@@ -439,7 +439,7 @@
 
     appEl.innerHTML =
       '<main class="app-main">' +
-        '<section class="home-cards-grid">' +
+        '<section class="home-cards-grid' + (customCardsHtml ? ' has-custom-courses' : '') + '">' +
           renderSubjectCard({
             bankKey: 'maogai',
             variantClass: 'is-mg',
