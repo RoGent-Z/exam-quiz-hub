@@ -23,6 +23,10 @@
 
   var GROUP_ORDER = ['g01', 'g02', 'g03', 'g04', 'g05', 'g06', 'g07', 'g08', 'g09', 'g10'];
   var GROUP_TICKS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+  var GROUP_LABEL_MAP = Object.create(null);
+  QUESTIONS.forEach(function (q) {
+    if (q.groupId && !GROUP_LABEL_MAP[q.groupId]) GROUP_LABEL_MAP[q.groupId] = q.group || q.groupId;
+  });
   var ARC_LEN = Math.PI * 62;
   var RING_C = 2 * Math.PI * 50;
 
@@ -107,10 +111,11 @@
         : 0;
       var acc = item.attempts > 0 ? Math.round((item.correct / item.attempts) * 100) : null;
       var cls = acc === null ? '' : (acc >= 80 ? 'is-ok' : (acc >= 60 ? 'is-warn' : 'is-bad'));
-      var tip = (item.label || id) + '：已练 ' + item.practiced + ' / ' + item.total +
-        (acc !== null ? '，正确率 ' + acc + '%' : '，未练');
+      var label = item.label || id;
+      var tip = label + '：已练 ' + item.practiced + ' / ' + item.total +
+        (acc !== null ? '，正确率 ' + acc + '%' : '，未练') + '（点击看题库）';
       return (
-        '<button type="button" class="mastery-col" title="' + Core.escapeHtml(tip) + '">' +
+        '<button type="button" class="mastery-col" data-jump-group="' + id + '" title="' + Core.escapeHtml(tip) + '" aria-label="' + Core.escapeHtml(tip) + '">' +
           '<div class="mastery-bar-slot">' +
             (fillH > 0 ? '<div class="mastery-bar-fill ' + cls + '" style="height:' + fillH + '%"></div>' : '') +
           '</div>' +
@@ -163,6 +168,7 @@
     },
     browse: {
       search: '',
+      group: 'all',
       showAnswers: true,
       page: 1,
       pageSize: 25,
@@ -655,7 +661,10 @@
 
   function renderBrowse() {
     var kw = ui.browse.search.trim().toLowerCase();
-    var filtered = QUESTIONS.filter(function (q) {
+    var grpFiltered = ui.browse.group === 'all'
+      ? QUESTIONS
+      : QUESTIONS.filter(function (q) { return q.groupId === ui.browse.group; });
+    var filtered = grpFiltered.filter(function (q) {
       if (!kw) return true;
       var hay = (q.term + ' ' + q.meaning + ' ' + q.title + ' ' + Object.values(q.options || {}).join(' ')).toLowerCase();
       return hay.indexOf(kw) !== -1;
@@ -664,6 +673,19 @@
     ui.browse.page = Math.min(Math.max(1, ui.browse.page), totalPages);
     var start = (ui.browse.page - 1) * ui.browse.pageSize;
     var slice = filtered.slice(start, start + ui.browse.pageSize);
+
+    var groupJumpHtml =
+      '<div class="chapter-jump-row" role="group" aria-label="按分组筛选">' +
+        '<button type="button" class="chapter-jump-btn' + (ui.browse.group === 'all' ? ' is-active' : '') + '" data-browse-group="all" title="全部分组">全部</button>' +
+        GROUP_ORDER.map(function (id, idx) {
+          var active = ui.browse.group === id;
+          var fullLabel = GROUP_LABEL_MAP[id] || GROUP_TICKS[idx];
+          return '<button type="button" class="chapter-jump-btn' + (active ? ' is-active' : '') + '" data-browse-group="' + id + '" title="' + Core.escapeHtml(fullLabel) + '">' + GROUP_TICKS[idx] + '</button>';
+        }).join('') +
+        (ui.browse.group !== 'all'
+          ? '<span class="chapter-jump-label">' + Core.escapeHtml(GROUP_LABEL_MAP[ui.browse.group] || ui.browse.group) + '</span>'
+          : '') +
+      '</div>';
 
     var rows = slice.length
       ? slice.map(function (q) {
@@ -697,6 +719,7 @@
             '<span>显示答案</span>' +
           '</label>' +
         '</div>' +
+        groupJumpHtml +
         '<div class="toolbar">' +
           '<div class="search-wrap">' + Icons.icon('search', { size: 16 }) +
             '<input type="search" class="text-input" id="browseSearch" placeholder="搜索英文词汇、例句或中文释义…" value="' + Core.escapeHtml(ui.browse.search) + '" />' +
@@ -780,6 +803,18 @@
   function onClick(e) {
     var col = e.target.closest('.mastery-col');
     if (col) {
+      var grpId = col.getAttribute('data-jump-group');
+      if (grpId && GROUP_LABEL_MAP[grpId]) {
+        ui.browse.group = grpId;
+        ui.browse.search = '';
+        ui.browse.page = 1;
+        pendingViewEnter = true;
+        ui.view = 'browse';
+        render();
+        showToast('已筛选：' + GROUP_LABEL_MAP[grpId]);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return;
+      }
       var tip = col.getAttribute('title');
       if (tip) showToast(tip);
       return;
@@ -829,6 +864,14 @@
     if (practiceOne) {
       var item = BY_ID[practiceOne.getAttribute('data-practice-one')];
       if (item) startWrongRound([item]);
+      return;
+    }
+
+    var browseGroup = e.target.closest('[data-browse-group]');
+    if (browseGroup) {
+      ui.browse.group = browseGroup.getAttribute('data-browse-group');
+      ui.browse.page = 1;
+      render();
       return;
     }
 
@@ -934,6 +977,11 @@
       return;
     }
     var valid = ['home', 'wrong', 'browse'];
+    if (ctx && ctx.initialGroup && GROUP_LABEL_MAP[ctx.initialGroup]) {
+      ui.browse.group = ctx.initialGroup;
+      ui.browse.search = '';
+      ui.browse.page = 1;
+    }
     if (ctx && ctx.initialView && valid.indexOf(ctx.initialView) !== -1) {
       ui.view = ctx.initialView;
     } else if (ui.view === 'quiz' && !ui.session) {
@@ -960,12 +1008,18 @@
     hostCtx = null;
   }
 
-  function setView(viewName) {
+  function setView(viewName, opts) {
     if (!mounted) return;
     var valid = ['home', 'wrong', 'browse'];
     if (valid.indexOf(viewName) === -1) return;
     if (ui.view === 'quiz' && ui.session) saveActiveSession();
     ui.navOpen = false;
+    if (opts && opts.group && GROUP_LABEL_MAP[opts.group]) {
+      ui.browse.group = opts.group;
+      ui.browse.search = '';
+      ui.browse.page = 1;
+    }
+    pendingViewEnter = viewName !== ui.view;
     ui.view = viewName;
     render();
   }

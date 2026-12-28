@@ -33,6 +33,24 @@
 
   var CHAPTER_ORDER = ['intro', 'ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8', 'review'];
   var CHAPTER_TICKS = ['导', '一', '二', '三', '四', '五', '六', '七', '八', '综'];
+  var BROWSE_CHAPTERS = [
+    { id: 'all', tick: '全部' },
+    { id: 'intro', tick: '导' },
+    { id: 'ch1', tick: '一' },
+    { id: 'ch2', tick: '二' },
+    { id: 'ch3', tick: '三' },
+    { id: 'ch4', tick: '四' },
+    { id: 'ch5', tick: '五' },
+    { id: 'ch6', tick: '六' },
+    { id: 'ch7', tick: '七' },
+    { id: 'ch8', tick: '八' },
+    { id: 'review', tick: '综' },
+    { id: 'essay', tick: '简答' },
+  ];
+  var CHAPTER_LABEL_MAP = Object.create(null);
+  QUESTIONS.forEach(function (q) {
+    if (q.chapterId && !CHAPTER_LABEL_MAP[q.chapterId]) CHAPTER_LABEL_MAP[q.chapterId] = q.chapter || q.chapterId;
+  });
   var ARC_LEN = Math.PI * 62;
   var RING_C = 2 * Math.PI * 50;
 
@@ -117,10 +135,11 @@
         : 0;
       var acc = item.attempts > 0 ? Math.round((item.correct / item.attempts) * 100) : null;
       var cls = acc === null ? '' : (acc >= 80 ? 'is-ok' : (acc >= 60 ? 'is-warn' : 'is-bad'));
-      var tip = (item.label || id) + '：已练 ' + item.practiced + ' / ' + item.total +
-        (acc !== null ? '，正确率 ' + acc + '%' : '，未练');
+      var label = item.label || id;
+      var tip = label + '：已练 ' + item.practiced + ' / ' + item.total +
+        (acc !== null ? '，正确率 ' + acc + '%' : '，未练') + '（点击看题库）';
       return (
-        '<button type="button" class="mastery-col" title="' + Core.escapeHtml(tip) + '">' +
+        '<button type="button" class="mastery-col" data-jump-chapter="' + id + '" title="' + Core.escapeHtml(tip) + '" aria-label="' + Core.escapeHtml(tip) + '">' +
           '<div class="mastery-bar-slot">' +
             (fillH > 0 ? '<div class="mastery-bar-fill ' + cls + '" style="height:' + fillH + '%"></div>' : '') +
           '</div>' +
@@ -188,6 +207,7 @@
     browse: {
       search: '',
       type: 'all',
+      chapter: 'all',
       showAnswers: true,
       page: 1,
       pageSize: 25,
@@ -764,7 +784,14 @@
 
   function renderBrowse() {
     var kw = ui.browse.search.trim().toLowerCase();
-    var filtered = QUESTIONS.filter(function (q) {
+    var chFiltered = ui.browse.chapter === 'all'
+      ? QUESTIONS
+      : QUESTIONS.filter(function (q) { return q.chapterId === ui.browse.chapter; });
+    var typeCounts = { all: chFiltered.length, single: 0, multi: 0, judge: 0, fill: 0, essay: 0 };
+    chFiltered.forEach(function (q) {
+      if (typeCounts[q.type] !== undefined) typeCounts[q.type] += 1;
+    });
+    var filtered = chFiltered.filter(function (q) {
       if (ui.browse.type !== 'all' && q.type !== ui.browse.type) return false;
       if (kw) {
         var hay = (q.title + ' ' + q.answer + ' ' + Object.values(q.options || {}).join(' ')).toLowerCase();
@@ -778,14 +805,14 @@
     var slice = filtered.slice(start, start + ui.browse.pageSize);
 
     var typeChips = [
-      { id: 'all', label: '全部', count: QUESTIONS.length },
-      { id: 'single', label: '单选', count: BANK.typeCounts.single },
-      { id: 'multi', label: '多选', count: BANK.typeCounts.multi },
-      { id: 'judge', label: '判断', count: BANK.typeCounts.judge },
-      { id: 'fill', label: '填空', count: BANK.typeCounts.fill },
-      { id: 'essay', label: '简答', count: BANK.typeCounts.essay },
+      { id: 'all', label: '全部', count: typeCounts.all },
+      { id: 'single', label: '单选', count: typeCounts.single },
+      { id: 'multi', label: '多选', count: typeCounts.multi },
+      { id: 'judge', label: '判断', count: typeCounts.judge },
+      { id: 'fill', label: '填空', count: typeCounts.fill },
+      { id: 'essay', label: '简答', count: typeCounts.essay },
     ].map(function (c) {
-      var sharePct = c.id === 'all' ? 100 : (QUESTIONS.length > 0 ? Math.max(2, Math.round((c.count / QUESTIONS.length) * 100)) : 0);
+      var sharePct = c.id === 'all' ? 100 : (typeCounts.all > 0 && c.count > 0 ? Math.max(2, Math.round((c.count / typeCounts.all) * 100)) : 0);
       return (
         '<button type="button" class="seg-tab ' + (ui.browse.type === c.id ? 'is-active' : '') + '" data-browse-type="' + c.id + '">' +
           '<span class="seg-tab-row">' + c.label + ' <span class="seg-count tabular">' + c.count + '</span></span>' +
@@ -793,6 +820,18 @@
         '</button>'
       );
     }).join('');
+
+    var chapterJumpHtml =
+      '<div class="chapter-jump-row" role="group" aria-label="按章节筛选">' +
+        BROWSE_CHAPTERS.map(function (c) {
+          var active = ui.browse.chapter === c.id;
+          var fullLabel = c.id === 'all' ? '全部章节' : (CHAPTER_LABEL_MAP[c.id] || c.tick);
+          return '<button type="button" class="chapter-jump-btn' + (active ? ' is-active' : '') + '" data-browse-chapter="' + c.id + '" title="' + Core.escapeHtml(fullLabel) + '">' + Core.escapeHtml(c.tick) + '</button>';
+        }).join('') +
+        (ui.browse.chapter !== 'all'
+          ? '<span class="chapter-jump-label">' + Core.escapeHtml(CHAPTER_LABEL_MAP[ui.browse.chapter] || ui.browse.chapter) + '</span>'
+          : '') +
+      '</div>';
 
     var rows = slice.length
       ? slice.map(function (q) {
@@ -843,6 +882,7 @@
           '</label>' +
         '</div>' +
         '<div class="seg-filter">' + typeChips + '</div>' +
+        chapterJumpHtml +
         '<div class="toolbar">' +
           '<div class="search-wrap">' + Icons.icon('search', { size: 16 }) +
             '<input type="search" class="text-input" id="browseSearch" placeholder="搜索题干、选项或答案…" value="' + Core.escapeHtml(ui.browse.search) + '" />' +
@@ -926,6 +966,19 @@
   function onClick(e) {
     var col = e.target.closest('.mastery-col');
     if (col) {
+      var chId = col.getAttribute('data-jump-chapter');
+      if (chId && CHAPTER_LABEL_MAP[chId]) {
+        ui.browse.chapter = chId;
+        ui.browse.type = 'all';
+        ui.browse.search = '';
+        ui.browse.page = 1;
+        pendingViewEnter = true;
+        ui.view = 'browse';
+        render();
+        showToast('已筛选：' + CHAPTER_LABEL_MAP[chId]);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return;
+      }
       var tip = col.getAttribute('title');
       if (tip) showToast(tip);
       return;
@@ -993,6 +1046,21 @@
     var browseType = e.target.closest('[data-browse-type]');
     if (browseType) {
       ui.browse.type = browseType.getAttribute('data-browse-type');
+      ui.browse.page = 1;
+      render();
+      return;
+    }
+
+    var browseChapter = e.target.closest('[data-browse-chapter]');
+    if (browseChapter) {
+      var nextCh = browseChapter.getAttribute('data-browse-chapter');
+      ui.browse.chapter = nextCh;
+      if (nextCh !== 'all' && ui.browse.type !== 'all') {
+        var hasMatch = QUESTIONS.some(function (q) {
+          return q.chapterId === nextCh && q.type === ui.browse.type;
+        });
+        if (!hasMatch) ui.browse.type = 'all';
+      }
       ui.browse.page = 1;
       render();
       return;
@@ -1130,6 +1198,12 @@
       return;
     }
     var valid = ['home', 'wrong', 'browse'];
+    if (ctx && ctx.initialChapter && CHAPTER_LABEL_MAP[ctx.initialChapter]) {
+      ui.browse.chapter = ctx.initialChapter;
+      ui.browse.type = 'all';
+      ui.browse.search = '';
+      ui.browse.page = 1;
+    }
     if (ctx && ctx.initialView && valid.indexOf(ctx.initialView) !== -1) {
       ui.view = ctx.initialView;
     } else if (ui.view === 'quiz' && !ui.session) {
@@ -1160,12 +1234,19 @@
     hostCtx = null;
   }
 
-  function setView(viewName) {
+  function setView(viewName, opts) {
     if (!mounted) return;
     var valid = ['home', 'wrong', 'browse'];
     if (valid.indexOf(viewName) === -1) return;
     if (ui.view === 'quiz' && ui.session) saveActiveSession();
     ui.navOpen = false;
+    if (opts && opts.chapter && CHAPTER_LABEL_MAP[opts.chapter]) {
+      ui.browse.chapter = opts.chapter;
+      ui.browse.type = 'all';
+      ui.browse.search = '';
+      ui.browse.page = 1;
+    }
+    pendingViewEnter = viewName !== ui.view;
     ui.view = viewName;
     render();
   }

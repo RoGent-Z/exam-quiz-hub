@@ -154,7 +154,7 @@
     if (!Modules[bankKey]) return;
     if (activeBank === bankKey && !(opts && opts.force)) {
       if (subview && activeModule && activeModule.setView) {
-        activeModule.setView(subview);
+        activeModule.setView(subview, opts);
       }
       return;
     }
@@ -181,9 +181,11 @@
 
     activeModule.mount(mountEl, {
       initialView: subview || 'home',
+      initialChapter: opts && opts.chapter,
+      initialGroup: opts && opts.group,
       showToast: showToast,
-      switchBank: function (nextBank, nextView) {
-        switchBank(nextBank, nextView);
+      switchBank: function (nextBank, nextView, nextOpts) {
+        switchBank(nextBank, nextView, nextOpts);
       },
       onViewChange: function (viewName) {
         if (activeBank === bankKey && viewName !== 'quiz' && viewName !== 'result') {

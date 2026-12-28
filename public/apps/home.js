@@ -110,7 +110,7 @@
     );
   }
 
-  function renderMasteryStrip(pool, groupField, labelField, order, ticks, store, titleText) {
+  function renderMasteryStrip(bankKey, pool, groupField, labelField, order, ticks, store, titleText) {
     var stats = (store && store.stats) || {};
     var agg = Object.create(null);
     var i;
@@ -140,10 +140,11 @@
         : 0;
       var acc = item.attempts > 0 ? Math.round((item.correct / item.attempts) * 100) : null;
       var cls = acc === null ? '' : (acc >= 80 ? 'is-ok' : (acc >= 60 ? 'is-warn' : 'is-bad'));
-      var tip = (item.label || id) + '：已练 ' + item.practiced + ' / ' + item.total +
-        (acc !== null ? '，正确率 ' + acc + '%' : '，未练');
+      var label = item.label || id;
+      var tip = label + '：已练 ' + item.practiced + ' / ' + item.total +
+        (acc !== null ? '，正确率 ' + acc + '%' : '，未练') + '（点击看题库）';
       return (
-        '<button type="button" class="mastery-col" title="' + Core.escapeHtml(tip) + '">' +
+        '<button type="button" class="mastery-col" data-jump-bank="' + bankKey + '" data-jump-unit="' + id + '" data-jump-label="' + Core.escapeHtml(label) + '" title="' + Core.escapeHtml(tip) + '" aria-label="' + Core.escapeHtml(tip) + '">' +
           '<div class="mastery-bar-slot">' +
             (fillH > 0 ? '<div class="mastery-bar-fill ' + cls + '" style="height:' + fillH + '%"></div>' : '') +
           '</div>' +
@@ -264,6 +265,7 @@
         bdHtml +
 
         renderMasteryStrip(
+          opts.bankKey,
           opts.pool,
           opts.groupField,
           opts.labelField,
@@ -395,6 +397,16 @@
   function onClick(e) {
     var col = e.target.closest('.mastery-col');
     if (col) {
+      var bank = col.getAttribute('data-jump-bank');
+      var unit = col.getAttribute('data-jump-unit');
+      var label = col.getAttribute('data-jump-label');
+      if (bank && unit && hostCtx && hostCtx.switchBank) {
+        var opts = bank === 'maogai' ? { chapter: unit } : { group: unit };
+        var toastFn = hostCtx.showToast;
+        hostCtx.switchBank(bank, 'browse', opts);
+        if (toastFn && label) toastFn('已筛选：' + label);
+        return;
+      }
       var tip = col.getAttribute('title');
       if (tip && hostCtx && hostCtx.showToast) hostCtx.showToast(tip);
       return;
