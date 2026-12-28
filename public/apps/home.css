@@ -216,7 +216,14 @@ html[data-bank="home"][data-theme="dark"] {
 .subject-card.is-en .mastery-bar-slot {
   flex: 1;
   height: auto;
-  min-height: 64px;
+  min-height: 68px;
+}
+
+.mastery-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .subject-actions {
@@ -504,8 +511,8 @@ html[data-bank="home"][data-theme="dark"] {
 
   .subject-card.is-en .mastery-bar-slot {
     flex: none;
-    height: 44px;
-    min-height: 44px;
+    height: 64px;
+    min-height: 64px;
   }
 
   .home-cards-grid {

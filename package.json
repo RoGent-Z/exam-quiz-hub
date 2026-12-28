@@ -1,6 +1,6 @@
 {
   "name": "exam-quiz-hub",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "private": true,
   "description": "Independent static quiz websites for Maogai (1,344 questions) and English Vocabulary Cloze (475 questions).",
   "type": "module",

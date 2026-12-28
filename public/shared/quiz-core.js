@@ -814,6 +814,40 @@
     return { intro: intro, points: points };
   }
 
+  function computeGroupMastery(pool, stats, groupField, labelField, order) {
+    var statMap = stats || {};
+    var agg = Object.create(null);
+    var out = [];
+    var i;
+    for (i = 0; i < order.length; i++) {
+      var id = order[i];
+      var entry = { id: id, label: '', total: 0, unseen: 0, wrong: 0, right: 0, practiced: 0 };
+      agg[id] = entry;
+      out.push(entry);
+    }
+    for (i = 0; i < pool.length; i++) {
+      var q = pool[i];
+      var key = q[groupField];
+      var bucket = agg[key];
+      if (!bucket) continue;
+      if (!bucket.label) bucket.label = q[labelField] || key;
+      bucket.total += 1;
+      var s = statMap[q.id];
+      if (!s || !s.practiceCount) {
+        bucket.unseen += 1;
+      } else {
+        bucket.practiced += 1;
+        var last = s.lastResult;
+        if (last !== 'correct' && last !== 'wrong') {
+          last = (s.correctCount || 0) >= (s.wrongCount || 0) ? 'correct' : 'wrong';
+        }
+        if (last === 'wrong') bucket.wrong += 1;
+        else bucket.right += 1;
+      }
+    }
+    return out;
+  }
+
   function formatWeight(w) {
     var val = Number(w);
     if (!isFinite(val) || val <= 0) return '1p';
@@ -863,6 +897,7 @@
     buildProportionalQuiz: buildProportionalQuiz,
     computeOverview: computeOverview,
     computeTypeBreakdown: computeTypeBreakdown,
+    computeGroupMastery: computeGroupMastery,
     getWeakestGroups: getWeakestGroups,
     shuffleArray: shuffleArray,
     splitEssayPoints: splitEssayPoints,

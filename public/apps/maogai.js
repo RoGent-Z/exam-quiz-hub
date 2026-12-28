@@ -107,43 +107,20 @@
   }
 
   function renderMasteryStrip() {
-    var stats = (store && store.stats) || {};
-    var agg = Object.create(null);
-    var i;
-    for (i = 0; i < CHAPTER_ORDER.length; i++) {
-      agg[CHAPTER_ORDER[i]] = { id: CHAPTER_ORDER[i], label: '', tick: CHAPTER_TICKS[i], total: 0, practiced: 0, attempts: 0, correct: 0 };
-    }
-    for (i = 0; i < OBJECTIVE_POOL.length; i++) {
-      var q = OBJECTIVE_POOL[i];
-      var key = q.chapterId;
-      if (!agg[key]) continue;
-      if (!agg[key].label) agg[key].label = q.chapter || key;
-      agg[key].total += 1;
-      var s = stats[q.id];
-      if (s && s.practiceCount > 0) {
-        agg[key].practiced += 1;
-        agg[key].attempts += s.practiceCount || 0;
-        agg[key].correct += s.correctCount || 0;
-      }
-    }
+    var rows = Core.computeGroupMastery(OBJECTIVE_POOL, store && store.stats, 'chapterId', 'chapter', CHAPTER_ORDER);
     var seenUnits = 0;
-    var cols = CHAPTER_ORDER.map(function (id) {
-      var item = agg[id];
+    var cols = rows.map(function (item, idx) {
       if (item.practiced > 0) seenUnits += 1;
-      var fillH = item.practiced > 0 && item.total > 0
-        ? Math.max(12, Math.round((item.practiced / item.total) * 100))
-        : 0;
-      var acc = item.attempts > 0 ? Math.round((item.correct / item.attempts) * 100) : null;
-      var cls = acc === null ? '' : (acc >= 80 ? 'is-ok' : (acc >= 60 ? 'is-warn' : 'is-bad'));
-      var label = item.label || id;
-      var tip = label + '：已练 ' + item.practiced + ' / ' + item.total +
-        (acc !== null ? '，正确率 ' + acc + '%' : '，未练') + '（点击看题库）';
+      var label = item.label || item.id;
+      var tip = label + '：未做 ' + item.unseen + ' · 上次错 ' + item.wrong + ' · 上次对 ' + item.right + '（点击看题库）';
       return (
-        '<button type="button" class="mastery-col" data-jump-chapter="' + id + '" title="' + Core.escapeHtml(tip) + '" aria-label="' + Core.escapeHtml(tip) + '">' +
+        '<button type="button" class="mastery-col" data-jump-chapter="' + item.id + '" title="' + Core.escapeHtml(tip) + '" aria-label="' + Core.escapeHtml(tip) + '">' +
           '<div class="mastery-bar-slot">' +
-            (fillH > 0 ? '<div class="mastery-bar-fill ' + cls + '" style="height:' + fillH + '%"></div>' : '') +
+            (item.unseen > 0 ? '<span class="mastery-seg is-unseen" style="flex:' + item.unseen + ' 1 0"></span>' : '') +
+            (item.wrong > 0 ? '<span class="mastery-seg is-bad" style="flex:' + item.wrong + ' 1 0"></span>' : '') +
+            (item.right > 0 ? '<span class="mastery-seg is-ok" style="flex:' + item.right + ' 1 0"></span>' : '') +
           '</div>' +
-          '<span class="mastery-tick">' + Core.escapeHtml(item.tick) + '</span>' +
+          '<span class="mastery-tick">' + Core.escapeHtml(CHAPTER_TICKS[idx] || '') + '</span>' +
         '</button>'
       );
     }).join('');
@@ -152,9 +129,9 @@
         '<div class="mastery-head">' +
           '<span class="mastery-title">章节掌握（已涉 ' + seenUnits + ' / ' + CHAPTER_ORDER.length + '）</span>' +
           '<span class="mastery-legend">' +
-            '<span><i style="background:var(--ok)"></i>≥80%</span>' +
-            '<span><i style="background:var(--warn)"></i>60–79%</span>' +
-            '<span><i style="background:var(--bad)"></i>&lt;60%</span>' +
+            '<span><i style="background:var(--surface-muted);border:1px solid var(--border-strong)"></i>未做</span>' +
+            '<span><i style="background:var(--bad)"></i>上次错</span>' +
+            '<span><i style="background:var(--ok)"></i>上次对</span>' +
           '</span>' +
         '</div>' +
         '<div class="mastery-strip is-tall">' + cols + '</div>' +
