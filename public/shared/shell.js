@@ -9,7 +9,7 @@
   var BANK_META = {
     home: { title: '优绩主义 · 首页' },
     maogai: { title: '毛概 · 优绩主义' },
-    english: { title: '英语词汇填空 · 优绩主义' },
+    english: { title: '基础学术英语 · 优绩主义' },
   };
 
   var THEME_COLOR_MAP = {

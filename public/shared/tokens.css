@@ -163,16 +163,16 @@ a {
   border-radius: var(--radius-xs);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
   font-family: var(--font-serif);
-  font-size: 16.5px;
+  font-size: 19px;
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
   color: var(--text);
   align-self: center;
   justify-self: start;
-  height: 36px;
+  height: 40px;
 }
 
 .site-brand-btn:hover {
@@ -181,12 +181,12 @@ a {
 
 .site-brand-bars {
   display: inline-flex;
-  gap: 2px;
+  gap: 3px;
 }
 
 .site-brand-bars span {
-  width: 5px;
-  height: 17px;
+  width: 6px;
+  height: 22px;
   border-radius: 1px;
 }
 

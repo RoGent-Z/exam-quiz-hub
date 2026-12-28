@@ -1,12 +1,12 @@
 # 优绩主义（exam-quiz-hub）
 
-单站点顶部双分页刷题网站（`毛概 1,344` | `英语词汇填空 475`），**每个分页内仅保留「随机刷题」「错题本」「题库」三个功能**，两份题库本地进度完全隔离。
+单站点顶部双分页刷题网站（`毛概 1,344` | `基础学术英语 475`），**每个分页内仅保留「随机刷题」「错题本」「题库」三个功能**，两份题库本地进度完全隔离。
 
 ## 在线入口
 
 - 统一站点：[https://rogent-z.github.io/exam-quiz-hub/](https://rogent-z.github.io/exam-quiz-hub/)
 - 毛概分页：[https://rogent-z.github.io/exam-quiz-hub/#maogai](https://rogent-z.github.io/exam-quiz-hub/#maogai)
-- 英语词汇填空分页：[https://rogent-z.github.io/exam-quiz-hub/#english](https://rogent-z.github.io/exam-quiz-hub/#english)
+- 基础学术英语分页：[https://rogent-z.github.io/exam-quiz-hub/#english](https://rogent-z.github.io/exam-quiz-hub/#english)
 
 > 旧子路径 `/maogai/` 与 `/english/` 保留轻量跳转页，分别跳回 `/#maogai` 与 `/#english`。
 
@@ -15,7 +15,7 @@
 ### 1. 每轮固定 50 题（按题型总量比例分配）
 
 - **毛概**（客观题 1,278 题）：按总量自动分配为 **单选 23 题 + 多选 16 题 + 判断 11 题 = 50 题**；题库页完整展示全部 **1,344 题**（含填空 40 与简答 26，可按题型筛选和搜索）。
-- **英语词汇填空**（475 题）：每轮随机抽取 **50 题**；题库页完整展示全部 **475 题**。
+- **基础学术英语**（475 题）：每轮随机抽取 **50 题**；题库页完整展示全部 **475 题**。
 
 ### 2. 抽题概率权重
 
@@ -69,7 +69,7 @@ npm run serve
 
 ## 当前状态
 
-- 当前版本：[v0.5.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.2)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
+- 当前版本：[v0.5.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.3)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
 - 顶栏含统一首页仪表盘（`#home`，底部提供极简无框四轴 `E/I · S/N · T/F · J/P` MBTI 偏好条，默认中性、下轮生效）与两科独立分页（`#maogai` / `#english`，各保留随机刷题 / 错题本 / 题库三分页，页内居中细线页签无突兀通栏白条，顶栏锁定位置并带滑动下划线），并提供全站一键全屏按钮与 `theme-color` 六态联动。
 - 已完成移动端与窄屏适配（`viewport-fit=cover` 与安全区适配、`<=680px` 底部拇指操作栏与平面 `题号` 底抽屉、掌握度条点击提示、`>=44px` 触控热区、防 iOS 自动放大 `16px` 输入框、`360px` 原生表格排版与无横向溢出）；底层 FSRS 调度、无偏校准 Beta-Binomial 预测模型与 PC 端鼠标操作保持不变。
 - 自动化测试 `23/23` 通过；已推送并部署至 GitHub Pages。

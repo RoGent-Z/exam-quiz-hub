@@ -1,4 +1,4 @@
-/* 统一首页仪表盘 — 汇总毛概与英语词汇填空两套独立进度与模型预测 */
+/* 统一首页仪表盘 — 汇总毛概与基础学术英语两套独立进度与模型预测 */
 (function () {
   'use strict';
 
@@ -367,7 +367,7 @@
             bankKey: 'english',
             variantClass: 'is-en',
             btnClass: 'btn-en',
-            title: '英语词汇填空',
+            title: '基础学术英语',
             countMeta: '',
             pool: EN_BANK.questions,
             groupField: 'groupId',

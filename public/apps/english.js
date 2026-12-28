@@ -1,4 +1,4 @@
-/* 英语词汇填空分页：仅保留 随机刷题（50 题）/ 错题本 / 题库 */
+/* 基础学术英语分页：仅保留 随机刷题（50 题）/ 错题本 / 题库 */
 (function () {
   'use strict';
 
@@ -326,7 +326,7 @@
       { id: 'browse', label: '题库', badge: QUESTIONS.length },
     ];
     return (
-      '<nav class="subnav-bar" aria-label="英语词汇功能分页">' +
+      '<nav class="subnav-bar" aria-label="基础学术英语功能分页">' +
         '<div class="subnav-inner">' +
           tabs.map(function (t) {
             var active = ui.view === t.id || ((ui.view === 'quiz' || ui.view === 'result') && t.id === 'home');
@@ -387,7 +387,7 @@
         '<section class="panel folio-sheet">' +
           '<div class="folio-hero">' +
             '<div class="folio-hero-main">' +
-              '<h1 class="folio-title">英语词汇填空</h1>' +
+              '<h1 class="folio-title">基础学术英语</h1>' +
               '<div class="folio-actions">' +
                 (saved
                   ? '<button type="button" class="btn btn-primary btn-lg" data-action="resume">' +
