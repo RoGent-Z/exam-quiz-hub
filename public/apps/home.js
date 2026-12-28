@@ -196,18 +196,21 @@
     return '<div class="subject-weak-line tabular">最弱：' + Core.escapeHtml(shortLabel(worst.label)) + ' ' + worst.accuracy + '%</div>';
   }
 
-  function renderFooterTools() {
+  function renderFooterTools(hiddenBuiltins) {
     var studioUrl = (hostCtx && hostCtx.studioUrl) || 'https://rogent-z.github.io/youji-bank-studio/';
-    return (
-      '<div class="home-footer-tools">' +
-        '<button type="button" class="footer-tool-btn" data-action="importJson">导入 JSON</button>' +
-        '<span class="footer-tool-sep" aria-hidden="true">·</span>' +
-        '<a class="footer-tool-link" href="' + Core.escapeHtml(studioUrl) + '" target="_blank" rel="noopener noreferrer">题库工坊 ↗</a>' +
-      '</div>'
-    );
+    var items = [];
+    if (hiddenBuiltins.indexOf('maogai') !== -1) {
+      items.push('<button type="button" class="footer-tool-btn" data-restore-bank="maogai">恢复毛概</button>');
+    }
+    if (hiddenBuiltins.indexOf('english') !== -1) {
+      items.push('<button type="button" class="footer-tool-btn" data-restore-bank="english">恢复基础学术英语</button>');
+    }
+    items.push('<button type="button" class="footer-tool-btn" data-action="importJson">导入 JSON</button>');
+    items.push('<a class="footer-tool-link" href="' + Core.escapeHtml(studioUrl) + '" target="_blank" rel="noopener noreferrer">题库工坊 ↗</a>');
+    return '<div class="home-footer-tools">' + items.join('<span class="footer-tool-sep" aria-hidden="true">·</span>') + '</div>';
   }
 
-  function renderActivity(mgStore, enStore, customItems, nowMs) {
+  function renderActivity(mgStore, enStore, customItems, nowMs, showMg, showEn) {
     var mgDays = Core.getRecentDailyActivity(mgStore, 7, nowMs);
     var enDays = Core.getRecentDailyActivity(enStore, 7, nowMs);
     var extraDaysList = (customItems || []).map(function (c) {
@@ -216,8 +219,8 @@
     var maxTotal = 1;
     var weekTotal = 0;
     var merged = mgDays.map(function (d, i) {
-      var mgC = d.count;
-      var enC = enDays[i].count;
+      var mgC = showMg ? d.count : 0;
+      var enC = showEn ? enDays[i].count : 0;
       var extraSum = 0;
       extraDaysList.forEach(function (ex) { extraSum += ex.days[i].count; });
       var sum = mgC + enC + extraSum;
@@ -226,6 +229,11 @@
       return { date: d.date, label: d.label, mg: mgC, en: enC, extra: extraSum, total: sum, isToday: i === mgDays.length - 1 };
     });
 
+    var legendParts = [];
+    if (showMg) legendParts.push('<span><i style="background:var(--home-mg)"></i>毛概</span>');
+    if (showEn) legendParts.push('<span><i style="background:var(--home-en)"></i>英语</span>');
+    if (extraDaysList.length) legendParts.push('<span><i style="background:var(--border-strong)"></i>其他</span>');
+
     return (
       '<div class="activity-panel">' +
         '<div class="activity-head">' +
@@ -233,18 +241,18 @@
             '<h2 class="activity-title">近 7 日刷题量</h2>' +
             '<span class="activity-total tabular">近 7 日共 ' + weekTotal + ' 次</span>' +
           '</div>' +
-          '<div class="activity-legend">' +
-            '<span><i style="background:var(--home-mg)"></i>毛概</span>' +
-            '<span><i style="background:var(--home-en)"></i>英语</span>' +
-            (extraDaysList.length ? '<span><i style="background:var(--border-strong)"></i>其他</span>' : '') +
-          '</div>' +
+          '<div class="activity-legend">' + legendParts.join('') + '</div>' +
         '</div>' +
         '<div class="activity-chart">' +
           merged.map(function (col) {
             var mgH = col.mg > 0 ? Math.max(4, Math.round((col.mg / maxTotal) * 100)) : 0;
             var enH = col.en > 0 ? Math.max(4, Math.round((col.en / maxTotal) * 100)) : 0;
             var exH = col.extra > 0 ? Math.max(4, Math.round((col.extra / maxTotal) * 100)) : 0;
-            var tip = col.date + '：毛概 ' + col.mg + ' / 英语 ' + col.en + (col.extra > 0 ? ' / 其他 ' + col.extra : '');
+            var tipParts = [];
+            if (showMg) tipParts.push('毛概 ' + col.mg);
+            if (showEn) tipParts.push('英语 ' + col.en);
+            if (col.extra > 0) tipParts.push('其他 ' + col.extra);
+            var tip = col.date + (tipParts.length ? '：' + tipParts.join(' / ') : '');
             return (
               '<div class="act-col' + (col.isToday ? ' is-today' : '') + '" title="' + Core.escapeHtml(tip) + '">' +
                 '<span class="act-count tabular">' + (col.total > 0 ? col.total : '') + '</span>' +
@@ -394,14 +402,28 @@
     var customWrong = customItems.reduce(function (a, c) { return a + c.ov.wrongCount; }, 0);
     var customAttempts = customItems.reduce(function (a, c) { return a + c.ov.totalAttempts; }, 0);
 
-    var mgToday = Core.getRecentDailyActivity(mgStore, 1, nowMs)[0].count;
-    var enToday = Core.getRecentDailyActivity(enStore, 1, nowMs)[0].count;
+    var hiddenBuiltins = (hostCtx && hostCtx.getHiddenBuiltins) ? hostCtx.getHiddenBuiltins() : [];
+    var showMg = hiddenBuiltins.indexOf('maogai') === -1;
+    var showEn = hiddenBuiltins.indexOf('english') === -1;
+
+    var mgToday = showMg ? Core.getRecentDailyActivity(mgStore, 1, nowMs)[0].count : 0;
+    var enToday = showEn ? Core.getRecentDailyActivity(enStore, 1, nowMs)[0].count : 0;
     var todayTotal = mgToday + enToday + customToday;
-    var totalPool = mgOv.total + enOv.total + customTotal;
-    var totalPracticed = mgOv.practiced + enOv.practiced + customPracticed;
+    var totalPool = (showMg ? mgOv.total : 0) + (showEn ? enOv.total : 0) + customTotal;
+    var totalPracticed = (showMg ? mgOv.practiced : 0) + (showEn ? enOv.practiced : 0) + customPracticed;
     var totalCovPct = totalPool > 0 ? (totalPracticed / totalPool * 100).toFixed(1) : '0.0';
-    var totalWrong = mgOv.wrongCount + enOv.wrongCount + customWrong;
-    var totalAttempts = mgOv.totalAttempts + enOv.totalAttempts + customAttempts;
+    var totalWrong = (showMg ? mgOv.wrongCount : 0) + (showEn ? enOv.wrongCount : 0) + customWrong;
+    var totalAttempts = (showMg ? mgOv.totalAttempts : 0) + (showEn ? enOv.totalAttempts : 0) + customAttempts;
+
+    var todayParts = [];
+    if (showMg) todayParts.push('毛概 ' + mgToday);
+    if (showEn) todayParts.push('英语 ' + enToday);
+    if (customToday > 0) todayParts.push('其他 ' + customToday);
+
+    var wrongParts = [];
+    if (showMg) wrongParts.push('毛概 ' + mgOv.wrongCount);
+    if (showEn) wrongParts.push('英语 ' + enOv.wrongCount);
+    if (customWrong > 0) wrongParts.push('其他 ' + customWrong);
 
     var mgWeak = Core.getWeakestGroups(MG_OBJ_POOL, mgStore, 'chapterId', 'chapter', 10);
     var enWeak = Core.getWeakestGroups(EN_BANK.questions, enStore, 'groupId', 'group', 10);
@@ -437,54 +459,67 @@
         }).join('') + '</section>'
       : '';
 
+    var builtinCards = [];
+    if (showMg) {
+      builtinCards.push(renderSubjectCard({
+        bankKey: 'maogai',
+        variantClass: 'is-mg',
+        btnClass: 'btn-mg',
+        title: '毛概',
+        countMeta: MG_OBJ_POOL.length.toLocaleString('en-US') + ' 客观题',
+        pool: MG_OBJ_POOL,
+        groupField: 'chapterId',
+        labelField: 'chapter',
+        order: MG_CHAPTER_ORDER,
+        ticks: MG_CHAPTER_TICKS,
+        stripTitle: '章节掌握',
+        store: mgStore,
+        overview: mgOv,
+        breakdown: mgBd,
+        weak: mgWeak,
+        saved: mgSaved,
+      }));
+    }
+    if (showEn) {
+      builtinCards.push(renderSubjectCard({
+        bankKey: 'english',
+        variantClass: 'is-en',
+        btnClass: 'btn-en',
+        title: '基础学术英语',
+        countMeta: '',
+        pool: EN_BANK.questions,
+        groupField: 'groupId',
+        labelField: 'group',
+        order: EN_GROUP_ORDER,
+        ticks: EN_GROUP_TICKS,
+        stripTitle: '分组掌握',
+        store: enStore,
+        overview: enOv,
+        breakdown: enBd,
+        weak: enWeak,
+        saved: enSaved,
+      }));
+    }
+    var builtinGridHtml = builtinCards.length
+      ? '<section class="home-cards-grid' + (builtinCards.length === 1 ? ' is-single' : '') + (customCardsHtml ? ' has-custom-courses' : '') + '">' + builtinCards.join('') + '</section>'
+      : '';
+    var hasAnyCourse = builtinCards.length > 0 || customItems.length > 0;
+    var emptyHtml = !hasAnyCourse
+      ? '<section class="panel home-empty-state">暂无课程，可导入 JSON 或在下方恢复内置课程</section>'
+      : '';
+
     appEl.innerHTML =
       '<main class="app-main">' +
-        '<section class="home-cards-grid' + (customCardsHtml ? ' has-custom-courses' : '') + '">' +
-          renderSubjectCard({
-            bankKey: 'maogai',
-            variantClass: 'is-mg',
-            btnClass: 'btn-mg',
-            title: '毛概',
-            countMeta: MG_OBJ_POOL.length.toLocaleString('en-US') + ' 客观题',
-            pool: MG_OBJ_POOL,
-            groupField: 'chapterId',
-            labelField: 'chapter',
-            order: MG_CHAPTER_ORDER,
-            ticks: MG_CHAPTER_TICKS,
-            stripTitle: '章节掌握',
-            store: mgStore,
-            overview: mgOv,
-            breakdown: mgBd,
-            weak: mgWeak,
-            saved: mgSaved,
-          }) +
-          renderSubjectCard({
-            bankKey: 'english',
-            variantClass: 'is-en',
-            btnClass: 'btn-en',
-            title: '基础学术英语',
-            countMeta: '',
-            pool: EN_BANK.questions,
-            groupField: 'groupId',
-            labelField: 'group',
-            order: EN_GROUP_ORDER,
-            ticks: EN_GROUP_TICKS,
-            stripTitle: '分组掌握',
-            store: enStore,
-            overview: enOv,
-            breakdown: enBd,
-            weak: enWeak,
-            saved: enSaved,
-          }) +
-        '</section>' +
+        builtinGridHtml +
         customCardsHtml +
+        emptyHtml +
 
         '<section class="panel home-ledger-band">' +
           '<div class="ledger-today">' +
             '<div class="ledger-today-top">' +
               '<span class="ledger-today-label">今日已刷</span>' +
               '<span class="ledger-today-val tabular">' + todayTotal + '</span>' +
-              '<span class="ledger-today-sub">' + (todayTotal === 0 ? '今日还没刷' : '毛概 ' + mgToday + ' · 英语 ' + enToday + (customToday > 0 ? ' · 其他 ' + customToday : '')) + '</span>' +
+              '<span class="ledger-today-sub">' + (todayTotal === 0 ? '今日还没刷' : todayParts.join(' · ')) + '</span>' +
             '</div>' +
             '<div class="ledger-mini-list">' +
               '<div class="ledger-mini-row">' +
@@ -503,17 +538,17 @@
               '<div class="ledger-mini-row">' +
                 '<span class="ledger-mini-label">待清错题</span>' +
                 '<span class="ledger-mini-right">' +
-                  '<span class="ledger-mini-sub tabular">毛概 ' + mgOv.wrongCount + ' · 英语 ' + enOv.wrongCount + (customWrong > 0 ? ' · 其他 ' + customWrong : '') + '</span>' +
+                  (wrongParts.length ? '<span class="ledger-mini-sub tabular">' + wrongParts.join(' · ') + '</span>' : '') +
                   '<span class="ledger-mini-val tabular">' + totalWrong + '</span>' +
                 '</span>' +
               '</div>' +
             '</div>' +
           '</div>' +
-          renderActivity(mgStore, enStore, customItems, nowMs) +
+          renderActivity(mgStore, enStore, customItems, nowMs, showMg, showEn) +
         '</section>' +
 
         renderProfileStrip() +
-        renderFooterTools() +
+        renderFooterTools(hiddenBuiltins) +
       '</main>';
   }
 
@@ -537,6 +572,11 @@
       Core.saveProfile({ version: 1, ei: 0, sn: 0, tf: 0, jp: 0 });
       render();
       if (hostCtx && hostCtx.showToast) hostCtx.showToast('已恢复默认 · 下轮生效');
+      return;
+    }
+    var restoreBtn = e.target.closest('[data-restore-bank]');
+    if (restoreBtn && hostCtx && hostCtx.restoreBuiltinBank) {
+      hostCtx.restoreBuiltinBank(restoreBtn.getAttribute('data-restore-bank'));
       return;
     }
     var act = e.target.closest('[data-action="importJson"]');

@@ -479,6 +479,10 @@
           '<div class="folio-section">' +
             renderMasteryStrip() +
           '</div>' +
+
+          '<div class="folio-section custom-bank-ops">' +
+            '<button type="button" class="btn btn-danger btn-sm" data-action="removeBuiltin">移除课程</button>' +
+          '</div>' +
         '</section>' +
       '</main>'
     );
@@ -1085,6 +1089,10 @@
         store.wrongIds = [];
         persist();
         render();
+      }
+    } else if (act === 'removeBuiltin') {
+      if (window.confirm('确定移除「毛概」吗？（进度记录会保留，可在首页底部随时恢复）')) {
+        if (hostCtx && hostCtx.removeBuiltinBank) hostCtx.removeBuiltinBank('maogai');
       }
     }
   }

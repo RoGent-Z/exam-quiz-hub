@@ -604,8 +604,20 @@ html[data-bank="home"][data-theme="dark"] {
   font-weight: 700;
 }
 
+.home-cards-grid.is-single {
+  grid-template-columns: 1fr;
+}
+
 .home-cards-grid.has-custom-courses {
   margin-bottom: var(--space-5);
+}
+
+.home-empty-state {
+  padding: var(--space-6) var(--space-5);
+  margin-bottom: var(--space-6);
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
 }
 
 /* Custom courses grid & quiet bottom actions */

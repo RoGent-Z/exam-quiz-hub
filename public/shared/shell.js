@@ -8,6 +8,7 @@
   var CustomBankFactory = window.YoujiCustomBank;
   var Modules = window.ExamQuizModules || {};
   var STUDIO_URL = 'https://rogent-z.github.io/youji-bank-studio/';
+  var HIDDEN_BUILTINS_KEY = 'exam-quiz:hidden-builtins:v1';
 
   var BANK_META = {
     home: { title: '优绩主义 · 首页' },
@@ -23,6 +24,66 @@
 
   var customBanks = [];
   var customBankMap = Object.create(null);
+
+  function loadHiddenBuiltins() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(HIDDEN_BUILTINS_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.filter(function (k, idx) {
+        return (k === 'maogai' || k === 'english') && raw.indexOf(k) === idx;
+      });
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveHiddenBuiltins(list) {
+    var clean = (Array.isArray(list) ? list : []).filter(function (k, idx, arr) {
+      return (k === 'maogai' || k === 'english') && arr.indexOf(k) === idx;
+    });
+    try {
+      if (clean.length) localStorage.setItem(HIDDEN_BUILTINS_KEY, JSON.stringify(clean));
+      else localStorage.removeItem(HIDDEN_BUILTINS_KEY);
+    } catch (_) {}
+  }
+
+  var hiddenBuiltins = loadHiddenBuiltins();
+
+  function isBuiltinHidden(bankKey) {
+    return hiddenBuiltins.indexOf(bankKey) !== -1;
+  }
+
+  function syncBuiltinTabs() {
+    tabButtons.forEach(function (btn) {
+      var key = btn.getAttribute('data-bank-tab');
+      if (key === 'maogai' || key === 'english') {
+        btn.hidden = isBuiltinHidden(key);
+      }
+    });
+    syncNavIndicator(true);
+  }
+
+  function removeBuiltinBank(bankKey) {
+    if (bankKey !== 'maogai' && bankKey !== 'english') return;
+    if (hiddenBuiltins.indexOf(bankKey) === -1) {
+      hiddenBuiltins.push(bankKey);
+      saveHiddenBuiltins(hiddenBuiltins);
+    }
+    syncBuiltinTabs();
+    var label = bankKey === 'maogai' ? '毛概' : '基础学术英语';
+    showToast('已移除：' + label + '（可在首页底部恢复）');
+    switchBank('home', null, { force: true });
+  }
+
+  function restoreBuiltinBank(bankKey) {
+    if (bankKey !== 'maogai' && bankKey !== 'english') return;
+    hiddenBuiltins = hiddenBuiltins.filter(function (k) { return k !== bankKey; });
+    saveHiddenBuiltins(hiddenBuiltins);
+    syncBuiltinTabs();
+    var label = bankKey === 'maogai' ? '毛概' : '基础学术英语';
+    showToast('已恢复：' + label);
+    switchBank('home', null, { force: true });
+  }
 
   var mountEl = document.getElementById('bankMount');
   var fsBtn = document.getElementById('fullscreenToggle');
@@ -211,7 +272,11 @@
       switcherEl.classList.toggle('has-many-tabs', customBanks.length > 0);
       tabButtons = Array.prototype.slice.call(document.querySelectorAll('nav [data-bank-tab]'));
       tabButtons.forEach(function (btn) {
-        var isActive = btn.getAttribute('data-bank-tab') === activeBank;
+        var key = btn.getAttribute('data-bank-tab');
+        if (key === 'maogai' || key === 'english') {
+          btn.hidden = isBuiltinHidden(key);
+        }
+        var isActive = key === activeBank;
         btn.classList.toggle('is-active', isActive);
         btn.setAttribute('aria-current', isActive ? 'page' : 'false');
       });
@@ -324,6 +389,10 @@
 
   function switchBank(bankKey, subview, opts) {
     if (!Modules[bankKey]) return;
+    if ((bankKey === 'maogai' || bankKey === 'english') && isBuiltinHidden(bankKey)) {
+      bankKey = 'home';
+      subview = null;
+    }
     if (activeBank === bankKey && !(opts && opts.force)) {
       if (subview && activeModule && activeModule.setView) {
         activeModule.setView(subview, opts);
@@ -359,6 +428,9 @@
       showToast: showToast,
       studioUrl: STUDIO_URL,
       getCustomBanks: function () { return customBanks.slice(); },
+      getHiddenBuiltins: function () { return hiddenBuiltins.slice(); },
+      removeBuiltinBank: removeBuiltinBank,
+      restoreBuiltinBank: restoreBuiltinBank,
       openImportDialog: function () { if (importInput) { importInput.value = ''; importInput.click(); } },
       importJsonFile: importJsonFile,
       importBankObject: importBankObject,
@@ -451,8 +523,9 @@
 
   renderThemeIcon();
   renderFullscreenIcon();
+  syncBuiltinTabs();
   var init = parseHash();
-  if (init.bank && Modules[init.bank] && !init.importedKey) {
+  if (init.bank && Modules[init.bank] && !init.importedKey && !isBuiltinHidden(init.bank)) {
     switchBank(init.bank, init.subview, { force: true });
   } else {
     switchBank('home', null, { force: true });
