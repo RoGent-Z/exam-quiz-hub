@@ -116,7 +116,10 @@
     var cols = rows.map(function (item, idx) {
       if (item.practiced > 0) seenUnits += 1;
       var label = item.label || item.id;
-      var tip = label + '：未做 ' + item.unseen + ' · 上次错 ' + item.wrong + ' · 上次对 ' + item.right + '（点击看题库）';
+      var parts = [];
+      if (item.wrong > 0) parts.push('错 ' + item.wrong);
+      if (item.right > 0) parts.push('对 ' + item.right);
+      var tip = label + (parts.length ? ' · ' + parts.join(' ') : '');
       return (
         '<button type="button" class="mastery-col" data-jump-bank="' + bankKey + '" data-jump-unit="' + item.id + '" data-jump-label="' + Core.escapeHtml(label) + '" title="' + Core.escapeHtml(tip) + '" aria-label="' + Core.escapeHtml(tip) + '">' +
           '<div class="mastery-bar-slot">' +
