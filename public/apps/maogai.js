@@ -174,6 +174,7 @@
   var mounted = false;
   var lastNotifiedView = null;
   var lastWheelAt = 0;
+  var pendingViewEnter = false;
 
   var ui = {
     view: 'home', // home | quiz | result | wrong | browse
@@ -387,7 +388,7 @@
           tabs.map(function (t) {
             var active = ui.view === t.id || ((ui.view === 'quiz' || ui.view === 'result') && t.id === 'home');
             return '<button type="button" class="subnav-tab ' + (active ? 'is-active' : '') + '" data-nav="' + t.id + '">' +
-              t.label +
+              '<span class="bank-tab-name" data-label="' + t.label + '">' + t.label + '</span>' +
               (typeof t.badge === 'number' && t.badge > 0 ? '<span class="tab-badge">' + t.badge + '</span>' : '') +
             '</button>';
           }).join('') +
@@ -875,6 +876,10 @@
     if (document.body && document.body.classList) {
       document.body.classList.toggle('has-quiz-dock', mounted && ui.view === 'quiz' && Boolean(ui.session));
     }
+    if (pendingViewEnter) {
+      body = body.replace(/^<main class="app-main([^"]*)"/, '<main class="app-main$1 is-view-entering"');
+      pendingViewEnter = false;
+    }
     appEl.innerHTML = renderSubnav() + body;
     bindInputs();
   }
@@ -929,9 +934,11 @@
     var navBtn = e.target.closest('[data-nav]');
     if (navBtn) {
       e.preventDefault();
+      var targetNav = navBtn.getAttribute('data-nav');
       if (ui.view === 'quiz' && ui.session) saveActiveSession();
       ui.navOpen = false;
-      ui.view = navBtn.getAttribute('data-nav');
+      pendingViewEnter = targetNav !== ui.view;
+      ui.view = targetNav;
       render();
       window.scrollTo({ top: 0, behavior: 'instant' });
       return;

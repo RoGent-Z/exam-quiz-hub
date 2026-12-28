@@ -12,7 +12,8 @@
 
 | 版本 | 日期 | 标签 / Release | 提交 | 主要内容 |
 | --- | --- | --- | --- | --- |
-| v0.4.0 | 2026-12-28 | [v0.4.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.0) | `main` | 移动网页端适配与整站全屏：顶栏全屏开关（兼容 `webkit` / 系统退出同步 / iOS 提示）、`viewport-fit=cover` 与动态 `theme-color`、底部固定拇指栏与扁平 `题号` 抽屉、10 列掌握度条点击提示、`>=44px` 触控区、iOS `16px` 防缩放、`360px` 统计表零滚动与 `3×2` 题型筛选 |
+| v0.4.1 | 2026-12-28 | [v0.4.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.1) | `main` | 消除切页跳动与突兀二级栏：根滚动槽锁定（`scrollbar-gutter: stable`）+ 顶栏 3 列网格 + 粗细占位 + 滑动下划线；`随机刷题 / 错题本 / 题库` 去通栏白底条改为页面内居中细线页签，并加入切页轻柔入场过渡 |
+| v0.4.0 | 2026-12-28 | [v0.4.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.0) | `ff10bfb` | 移动网页端适配与整站全屏：顶栏全屏开关（兼容 `webkit` / 系统退出同步 / iOS 提示）、`viewport-fit=cover` 与动态 `theme-color`、底部固定拇指栏与扁平 `题号` 抽屉、10 列掌握度条点击提示、`>=44px` 触控区、iOS `16px` 防缩放、`360px` 统计表零滚动与 `3×2` 题型筛选 |
 | v0.3.0 | 2026-12-28 | [v0.3.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.3.0) | `6428546` | 17 项 UI/UX 审查重构：非对称布局与统一纸页、去阴影/毛玻璃/框套框与胶囊圆角（`2/4/6/8px`）、内联 SVG 预测分半圆仪表弧与结果比例环、10 列章节/分组掌握度条、视觉操作（方框多选/比例筛选条/滑动开关）、处境化文案、修复英文薄弱标签截断与未练 `0%` 误显、暗色对比度 AA 修复 |
 | v0.2.1 | 2026-12-27 | [v0.2.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.2.1) | `f987c43` | 蒙特卡洛校准修正：以无偏汇总 Beta-Binomial 层级经验贝叶斯消除小样本截断 logit 的 Jensen 偏差与 `6p` 错题重抽引发的可选停时偏差（10 轮 `MAE` 1.53 优于原始正确率 1.71，`bias` 从 +3.64 降至 +0.20） |
 | v0.2.0 | 2026-12-27 | [v0.2.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.2.0) | `ed257e7` | 新增统一首页仪表盘（`#home`，双科推测得分、薄弱章节/分组与近 7 日刷题量）；推送与预测模型升级为 FSRS 幂律遗忘 + 动态难度 + 章节薄弱加权 + 3PL-Rasch Logit 层级经验贝叶斯 |
@@ -20,6 +21,17 @@
 | v0.0.3 | 2026-12-27 | [v0.0.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.3) | `dc35db5` | 移除题目卡片中的权重值（`1p`）、题库序号（`#222`）、`滚轮切题`/`右键确认`提示及权重变化标签，改为显示所属章节/分组 |
 | v0.0.2 | 2026-12-27 | [v0.0.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.2) | `ace6687` | 为全部静态 JS/CSS/图标添加 `?v=0.0.2` 版本参数并加入单测校验，避免 GitHub Pages `max-age=600` 浏览器缓存导致更新延迟 |
 | v0.0.1 | 2026-12-27 | [v0.0.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.1) | `48bbb51`（功能基线 `5e2b5c9`） | 单站顶部双分页（毛概 1,344 / 英语词汇填空 475）、极简三分页（随机刷题 / 错题本 / 题库）、固定 50 题按比例分配（毛概 23/16/11）、`1p / 首错 6p / ×0.9 / ×1.1` 精确权重、PC 滚轮切题与左键直出/多选右键确认、分题型覆盖率/正确率/加权推测得分表 |
+
+## v0.4.1 — 2026-12-28
+
+- **顶栏位置零跳动与滑动下划线**：
+  - `html` 增加 `scrollbar-gutter: stable` 与背景色过渡，消除首页（高）与单科页（矮）因滚动条显隐引起的 `刷题站` 与居中内容横向偏移。
+  - 桌面端 `.site-header-inner` 改为 `grid-template-columns: 1fr auto 1fr`，固定左上 `刷题站`、居中分页栏与右上工具按钮；`.bank-tab-name` 与 `.subnav-tab` 增加 `data-label` 粗体宽度占位，消除选中加粗导致的文字微移。
+  - `.bank-switcher` 新增平滑跟随的 `.bank-nav-indicator` 下划线（支持窗口缩放与字体加载后重新对齐）。
+- **移除突兀通栏二级白条，改为自然页内过渡**：
+  - 将 `.subnav-bar` 从紧贴顶栏的 `100vw` 实底白条改为透明、无通栏横线的页内居中细线页签（`随机刷题 / 错题本 / 题库`，底线仅随页签宽度延伸），在 `940px` 与 `1160px` 视图间坐标恒定且随内容自然滚动。
+  - 新增仅在切换科目/子视图时触发的轻柔入场动画（`pageSettle`，`220ms`，遵循 `prefers-reduced-motion`），点击选项、输入搜索与开关切换零闪烁。
+- 静态资源缓存参数同步升至 `?v=0.4.1`。
 
 ## v0.4.0 — 2026-12-28
 
