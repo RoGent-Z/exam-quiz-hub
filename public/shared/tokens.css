@@ -146,7 +146,7 @@ a {
 }
 
 .site-header-inner {
-  max-width: 1160px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 0 max(var(--space-5), env(safe-area-inset-right, 0px)) 0 max(var(--space-5), env(safe-area-inset-left, 0px));
   height: 54px;
@@ -333,9 +333,9 @@ html[data-theme="dark"] .dot-en {
 
 /* In-flow quiet bank tabs (strictly 3 tabs, no full-width bar) */
 .subnav-bar {
-  max-width: 1160px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: var(--space-4) max(var(--space-5), env(safe-area-inset-right, 0px)) 0 max(var(--space-5), env(safe-area-inset-left, 0px));
+  padding: var(--space-5) max(var(--space-5), env(safe-area-inset-right, 0px)) 0 max(var(--space-5), env(safe-area-inset-left, 0px));
   background: transparent;
   border: 0;
 }
@@ -344,11 +344,11 @@ html[data-theme="dark"] .dot-en {
   width: fit-content;
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 var(--space-1);
-  height: 36px;
+  padding: 0 var(--space-2);
+  height: 42px;
   display: flex;
   align-items: stretch;
-  gap: var(--space-5);
+  gap: 34px;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   scrollbar-width: none;
@@ -366,7 +366,7 @@ html[data-theme="dark"] .dot-en {
   padding: 0 var(--space-1);
   margin-bottom: -1px;
   border-radius: 0;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
   display: inline-flex;
@@ -424,17 +424,27 @@ html[data-theme="dark"] .dot-en {
 
 /* Main container */
 .app-main {
-  max-width: 1160px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: var(--space-5) max(var(--space-5), env(safe-area-inset-right, 0px)) calc(var(--space-7) + env(safe-area-inset-bottom, 0px)) max(var(--space-5), env(safe-area-inset-left, 0px));
 }
 
 .subnav-bar + .app-main {
-  padding-top: var(--space-4);
+  padding-top: 22px;
 }
 
 .app-main.is-narrow {
-  max-width: 940px;
+  max-width: 1080px;
+}
+
+@media (min-width: 681px) and (min-height: 820px) {
+  .subnav-bar {
+    padding-top: clamp(24px, 4.8vh, 56px);
+  }
+
+  #bankMount > .app-main:first-child {
+    padding-top: clamp(28px, 5.5vh, 64px);
+  }
 }
 
 @keyframes pageSettle {
@@ -741,7 +751,7 @@ html[data-theme="dark"] .dot-en {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: var(--space-5);
-  padding: var(--space-5);
+  padding: var(--space-6) var(--space-6) var(--space-5);
   align-items: center;
 }
 
@@ -756,7 +766,7 @@ html[data-theme="dark"] .dot-en {
 .folio-title,
 .start-title {
   font-family: var(--font-serif);
-  font-size: clamp(24px, 3.2vw, 30px);
+  font-size: clamp(26px, 3.2vw, 33px);
   font-weight: 700;
   margin: 0;
   line-height: 1.2;
@@ -792,10 +802,10 @@ html[data-theme="dark"] .dot-en {
 }
 
 .folio-stat {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   border-right: 1px solid var(--border);
   min-width: 0;
 }
@@ -806,7 +816,7 @@ html[data-theme="dark"] .dot-en {
 
 .folio-stat-val {
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 700;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -815,7 +825,7 @@ html[data-theme="dark"] .dot-en {
 
 .folio-section {
   border-top: 1px solid var(--border);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-5) var(--space-6);
 }
 
 .folio-section-head {
@@ -833,13 +843,13 @@ html[data-theme="dark"] .dot-en {
 /* Inline SVG Score Estimate Semicircle Gauge */
 .score-arc-wrap {
   position: relative;
-  width: 168px;
+  width: 188px;
   max-width: 100%;
   margin: 0 auto;
 }
 
 .score-arc-wrap.is-compact {
-  width: 132px;
+  width: 140px;
   margin: 0;
   flex-shrink: 0;
 }
@@ -894,7 +904,7 @@ html[data-theme="dark"] .dot-en {
 
 .score-arc-val {
   font-family: var(--font-serif);
-  font-size: 28px;
+  font-size: 31px;
   font-weight: 700;
   color: var(--arc-color, var(--text));
   font-variant-numeric: tabular-nums;
@@ -991,7 +1001,7 @@ html[data-theme="dark"] .dot-en {
 }
 
 .mastery-strip.is-tall .mastery-bar-slot {
-  height: 44px;
+  height: 54px;
 }
 
 .mastery-col:hover .mastery-bar-slot,
@@ -1951,6 +1961,18 @@ html[data-theme="dark"] .dot-en {
 
   .folio-section {
     padding: var(--space-4);
+  }
+
+  .mastery-strip.is-tall .mastery-bar-slot {
+    height: 44px;
+  }
+
+  .score-arc-wrap {
+    width: 168px;
+  }
+
+  .score-arc-val {
+    font-size: 28px;
   }
 
   .cov-cell {
