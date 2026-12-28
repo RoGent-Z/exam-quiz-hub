@@ -69,7 +69,7 @@ npm run serve
 
 ## 当前状态
 
-- 当前版本：[v0.2.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.2.1)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
+- 当前版本：[v0.3.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.3.0)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
 - 顶栏含统一首页仪表盘（`#home`）与两科独立分页（`#maogai` / `#english`，各保留随机刷题 / 错题本 / 题库三分页）。
-- 推送采用 FSRS 幂律遗忘 + 动态难度 + 薄弱章节定向加权（严格保留 `1p / 首错 6p / ×0.9 / ×1.1 cap 6p` 存储权重）；得分预测采用经蒙特卡洛校准的无偏汇总 Beta-Binomial 层级经验贝叶斯 + EWMA + FSRS 遗忘衰减。
+- 已完成 17 项 UI/UX 印刷纸感重构（非对称纸页、去阴影/毛玻璃/框套框、`2/4/6/8px` 圆角、SVG 预测分仪表弧与比例结果环、10 列掌握度条、多选方框/单选圆圈、滑动开关与 WCAG AA 全主题对比度校验）；底层 FSRS 调度与无偏校准 Beta-Binomial 预测模型保持不变。
 - 自动化测试 `18/18` 通过；已推送并部署至 GitHub Pages。

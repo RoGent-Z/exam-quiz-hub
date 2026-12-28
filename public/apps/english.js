@@ -20,6 +20,137 @@
   var lastNotifiedView = null;
   var lastWheelAt = 0;
 
+  var GROUP_ORDER = ['g01', 'g02', 'g03', 'g04', 'g05', 'g06', 'g07', 'g08', 'g09', 'g10'];
+  var GROUP_TICKS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+  var ARC_LEN = Math.PI * 62;
+  var RING_C = 2 * Math.PI * 50;
+
+  function clamp(val, min, max) {
+    return val < min ? min : (val > max ? max : val);
+  }
+
+  function renderScoreArc(estScore, margin) {
+    var trackD = 'M 18 80 A 62 62 0 0 1 142 80';
+    var lenStr = ARC_LEN.toFixed(2);
+    if (estScore === null) {
+      return (
+        '<div class="score-arc-wrap">' +
+          '<svg class="score-arc-svg" viewBox="0 0 160 92" aria-hidden="true">' +
+            '<path class="score-arc-track is-empty" d="' + trackD + '" />' +
+          '</svg>' +
+          '<div class="score-arc-readout">' +
+            '<span class="score-arc-val tabular">—</span>' +
+            '<span class="score-arc-meta tabular">/ 100</span>' +
+          '</div>' +
+        '</div>' +
+        '<span class="score-arc-caption">暂无估分</span>'
+      );
+    }
+    var score = clamp(estScore, 0, 100);
+    var valLen = (score / 100) * ARC_LEN;
+    var bandSvg = '';
+    if (typeof margin === 'number' && margin > 0) {
+      var low = clamp(score - margin, 0, 100) / 100;
+      var high = clamp(score + margin, 0, 100) / 100;
+      var bandStart = low * ARC_LEN;
+      var bandLen = Math.max(0, (high - low) * ARC_LEN);
+      bandSvg =
+        '<path class="score-arc-band" d="' + trackD + '" ' +
+          'stroke-dasharray="' + bandLen.toFixed(2) + ' ' + lenStr + '" ' +
+          'stroke-dashoffset="' + (-bandStart).toFixed(2) + '" />';
+    }
+    var metaText = typeof margin === 'number' ? '±' + margin.toFixed(1) + ' / 100' : '/ 100';
+    return (
+      '<div class="score-arc-wrap">' +
+        '<svg class="score-arc-svg" viewBox="0 0 160 92" aria-hidden="true">' +
+          '<path class="score-arc-track" d="' + trackD + '" />' +
+          bandSvg +
+          '<path class="score-arc-fill" d="' + trackD + '" ' +
+            'stroke-dasharray="' + valLen.toFixed(2) + ' ' + lenStr + '" />' +
+        '</svg>' +
+        '<div class="score-arc-readout">' +
+          '<span class="score-arc-val tabular">' + score.toFixed(1) + '</span>' +
+          '<span class="score-arc-meta tabular">' + metaText + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<span class="score-arc-caption">推测得分</span>'
+    );
+  }
+
+  function renderMasteryStrip() {
+    var stats = (store && store.stats) || {};
+    var agg = Object.create(null);
+    var i;
+    for (i = 0; i < GROUP_ORDER.length; i++) {
+      agg[GROUP_ORDER[i]] = { id: GROUP_ORDER[i], label: '', tick: GROUP_TICKS[i], total: 0, practiced: 0, attempts: 0, correct: 0 };
+    }
+    for (i = 0; i < QUESTIONS.length; i++) {
+      var q = QUESTIONS[i];
+      var key = q.groupId;
+      if (!agg[key]) continue;
+      if (!agg[key].label) agg[key].label = q.group || key;
+      agg[key].total += 1;
+      var s = stats[q.id];
+      if (s && s.practiceCount > 0) {
+        agg[key].practiced += 1;
+        agg[key].attempts += s.practiceCount || 0;
+        agg[key].correct += s.correctCount || 0;
+      }
+    }
+    var seenUnits = 0;
+    var cols = GROUP_ORDER.map(function (id) {
+      var item = agg[id];
+      if (item.practiced > 0) seenUnits += 1;
+      var fillH = item.practiced > 0 && item.total > 0
+        ? Math.max(12, Math.round((item.practiced / item.total) * 100))
+        : 0;
+      var acc = item.attempts > 0 ? Math.round((item.correct / item.attempts) * 100) : null;
+      var cls = acc === null ? '' : (acc >= 80 ? 'is-ok' : (acc >= 60 ? 'is-warn' : 'is-bad'));
+      var tip = (item.label || id) + '：已练 ' + item.practiced + ' / ' + item.total +
+        (acc !== null ? '，正确率 ' + acc + '%' : '，未练');
+      return (
+        '<div class="mastery-col" title="' + Core.escapeHtml(tip) + '">' +
+          '<div class="mastery-bar-slot">' +
+            (fillH > 0 ? '<div class="mastery-bar-fill ' + cls + '" style="height:' + fillH + '%"></div>' : '') +
+          '</div>' +
+          '<span class="mastery-tick">' + Core.escapeHtml(item.tick) + '</span>' +
+        '</div>'
+      );
+    }).join('');
+    return (
+      '<div class="mastery-block">' +
+        '<div class="mastery-head">' +
+          '<span class="mastery-title">分组掌握（已涉 ' + seenUnits + ' / ' + GROUP_ORDER.length + '）</span>' +
+          '<span class="mastery-legend">' +
+            '<span><i style="background:var(--ok)"></i>≥80%</span>' +
+            '<span><i style="background:var(--warn)"></i>60–79%</span>' +
+            '<span><i style="background:var(--bad)"></i>&lt;60%</span>' +
+          '</span>' +
+        '</div>' +
+        '<div class="mastery-strip is-tall">' + cols + '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderResultRing(accuracy, correct, total) {
+    var pct = clamp(accuracy, 0, 100);
+    var arcLen = (pct / 100) * RING_C;
+    var stateCls = pct >= 60 ? 'is-pass' : 'is-fail';
+    return (
+      '<div class="result-ring-wrap ' + stateCls + '">' +
+        '<svg class="result-ring-svg" viewBox="0 0 120 120" aria-hidden="true">' +
+          '<circle class="result-ring-track" cx="60" cy="60" r="50" />' +
+          '<circle class="result-ring-fill" cx="60" cy="60" r="50" ' +
+            'stroke-dasharray="' + arcLen.toFixed(2) + ' ' + RING_C.toFixed(2) + '" />' +
+        '</svg>' +
+        '<div class="result-ring-readout">' +
+          '<span class="result-ring-num tabular">' + pct + '%</span>' +
+          '<span class="result-ring-den tabular">' + correct + ' / ' + total + '</span>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
   var ui = {
     view: 'home', // home | quiz | result | wrong | browse
     session: null,
@@ -180,6 +311,7 @@
     ui.lastResult = {
       title: sess.title,
       total: items.length,
+      answered: Object.keys(sess.results).length,
       correct: correctCount,
       accuracy: items.length ? Math.round((correctCount / items.length) * 100) : 0,
       wrongItems: wrongItems,
@@ -220,8 +352,7 @@
     { type: 'single', label: '词汇填空', maxScore: 100, prior: 0.25 },
   ];
 
-  function renderTypeStatsTable() {
-    var bd = Core.computeTypeBreakdown(QUESTIONS, TYPE_SPECS, store);
+  function renderTypeStatsSection(bd) {
     var r = bd.rows[0];
     var accText = r.accuracy === null ? '—' : r.accuracy.toFixed(1) + '%';
     var estText = r.estimatedScore === null
@@ -229,8 +360,8 @@
       : '<strong>' + r.estimatedScore.toFixed(1) + '</strong> ' +
         '<span class="score-den">' + (r.scoreMargin !== null ? '± ' + r.scoreMargin.toFixed(1) + ' ' : '') + '/ ' + r.maxScore + '</span>';
     return (
-      '<section class="panel stats-table-panel">' +
-        '<div class="stats-table-head"><span>题型统计</span></div>' +
+      '<div class="folio-section">' +
+        '<div class="folio-section-head"><span>题型统计</span></div>' +
         '<div class="table-wrap"><table class="data-table">' +
           '<thead><tr><th>题型</th><th>总覆盖率</th><th>正确率</th><th>加权推测得分</th></tr></thead>' +
           '<tbody>' +
@@ -245,48 +376,54 @@
             '</tr>' +
           '</tbody>' +
         '</table></div>' +
-      '</section>'
+      '</div>'
     );
   }
 
   function renderHome() {
     var ov = Core.computeOverview(QUESTIONS, store);
-    var pct = ov.total > 0 ? Math.round((ov.practiced / ov.total) * 100) : 0;
+    var bd = Core.computeTypeBreakdown(QUESTIONS, TYPE_SPECS, store);
+    var accText = ov.totalAttempts > 0 ? ov.accuracy + '%' : '—';
     var saved = store.activeSession && Array.isArray(store.activeSession.itemIds) && store.activeSession.itemIds.length
       ? store.activeSession
       : null;
     var savedDone = saved ? Object.keys(saved.results || {}).length : 0;
+    var savedLeft = saved ? Math.max(0, saved.itemIds.length - savedDone) : 0;
 
     return (
       '<main class="app-main is-narrow">' +
-        '<section class="panel start-panel">' +
-          '<div class="start-top">' +
-            '<div>' +
-              '<h1 class="start-title">英语词汇填空</h1>' +
+        '<section class="panel folio-sheet">' +
+          '<div class="folio-hero">' +
+            '<div class="folio-hero-main">' +
+              '<h1 class="folio-title">英语词汇填空</h1>' +
+              '<div class="folio-actions">' +
+                (saved
+                  ? '<button type="button" class="btn btn-primary btn-lg" data-action="resume">' +
+                      '继续上次（' + ((saved.index || 0) + 1) + ' / ' + saved.itemIds.length + '）</button>' +
+                    '<button type="button" class="btn btn-secondary btn-lg" data-action="startRandom">新抽 ' + QUIZ_SIZE + ' 题</button>'
+                  : '<button type="button" class="btn btn-primary btn-lg" data-action="startRandom">' +
+                      '开始随机刷题（' + QUIZ_SIZE + ' 题）</button>') +
+              '</div>' +
+              (saved ? '<div class="folio-resume-note tabular">还剩 ' + savedLeft + ' 题未答</div>' : '') +
             '</div>' +
-            '<div class="start-actions">' +
-              (saved
-                ? '<button type="button" class="btn btn-primary btn-lg" data-action="resume">' +
-                    '继续上次（' + ((saved.index || 0) + 1) + ' / ' + saved.itemIds.length + '）</button>' +
-                  '<button type="button" class="btn btn-secondary btn-lg" data-action="startRandom">新抽 ' + QUIZ_SIZE + ' 题</button>'
-                : '<button type="button" class="btn btn-primary btn-lg" data-action="startRandom">' +
-                    Icons.icon('spark', { size: 17 }) + '开始随机刷题（' + QUIZ_SIZE + ' 题）</button>') +
+            '<div class="folio-hero-gauge">' +
+              renderScoreArc(bd.rows[0].estimatedScore, bd.rows[0].scoreMargin) +
             '</div>' +
           '</div>' +
 
-          '<div class="progress-track" style="margin:20px 0 18px"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
-
-          '<div class="compact-stats">' +
-            '<div class="compact-stat"><span class="stat-label">已练题量</span><span class="compact-val">' + ov.practiced + ' / ' + ov.total + '</span></div>' +
-            '<div class="compact-stat"><span class="stat-label">未练题量</span><span class="compact-val">' + ov.unpracticed + '</span></div>' +
-            '<div class="compact-stat"><span class="stat-label">累计正确率</span><span class="compact-val">' + ov.accuracy + '%</span></div>' +
-            '<div class="compact-stat"><span class="stat-label">错题本</span><span class="compact-val">' + ov.wrongCount + '</span></div>' +
+          '<div class="folio-inline-stats">' +
+            '<div class="folio-stat"><span class="stat-label">已练题量</span><span class="folio-stat-val tabular">' + ov.practiced + ' / ' + ov.total + '</span></div>' +
+            '<div class="folio-stat"><span class="stat-label">未练题量</span><span class="folio-stat-val tabular">' + ov.unpracticed + '</span></div>' +
+            '<div class="folio-stat"><span class="stat-label">累计正确率</span><span class="folio-stat-val tabular">' + accText + '</span></div>' +
+            '<div class="folio-stat"><span class="stat-label">错题本</span><span class="folio-stat-val tabular">' + ov.wrongCount + '</span></div>' +
           '</div>' +
 
-          (saved ? '<div class="stat-meta" style="margin-top:14px">上次已作答 ' + savedDone + ' / ' + saved.itemIds.length + ' 题</div>' : '') +
+          renderTypeStatsSection(bd) +
+
+          '<div class="folio-section">' +
+            renderMasteryStrip() +
+          '</div>' +
         '</section>' +
-
-        renderTypeStatsTable() +
       '</main>'
     );
   }
@@ -317,7 +454,7 @@
         }
         return (
           '<button type="button" class="' + cls + '" data-option="' + key + '"' + disabled + '>' +
-            '<span class="option-key">' + key + '</span>' +
+            '<span class="option-key is-single">' + key + '</span>' +
             '<span class="option-text en-option-word">' + Core.escapeHtml(q.options[key]) + '</span>' +
           '</button>'
         );
@@ -347,8 +484,8 @@
         '<div class="quiz-topbar">' +
           '<div class="quiz-meta-left">' +
             '<button type="button" class="btn btn-secondary btn-sm" data-action="backHome">' + Icons.icon('arrowLeft', { size: 15 }) + '返回</button>' +
-            '<span class="quiz-tag">' + Core.escapeHtml(sess.title) + '</span>' +
-            '<span class="quiz-tag quiz-tag-muted tabular">' + (sess.index + 1) + ' / ' + sess.itemIds.length + '</span>' +
+            (sess.mode === 'wrong' ? '<span class="quiz-tag">' + Core.escapeHtml(sess.title) + '</span>' : '') +
+            '<span class="quiz-counter tabular">' + (sess.index + 1) + ' / ' + sess.itemIds.length + '</span>' +
           '</div>' +
           '<div class="quiz-meta-left">' +
             '<span class="stat-meta tabular">已答 ' + answeredCount + ' / ' + sess.itemIds.length + '</span>' +
@@ -356,13 +493,12 @@
           '</div>' +
         '</div>' +
 
-        '<div class="progress-track" style="margin-bottom:18px"><div class="progress-fill" style="width:' + Math.round((answeredCount / sess.itemIds.length) * 100) + '%"></div></div>' +
+        '<div class="progress-track" style="margin-bottom:var(--space-4)"><div class="progress-fill" style="width:' + Math.round((answeredCount / sess.itemIds.length) * 100) + '%"></div></div>' +
 
         '<div class="quiz-layout">' +
           '<section class="panel question-card" id="questionCard">' +
             '<div class="browse-item-head">' +
               '<div class="browse-tags">' +
-                '<span class="quiz-tag">词汇填空</span>' +
                 '<span class="quiz-tag quiz-tag-muted">' + Core.escapeHtml(q.group) + '</span>' +
               '</div>' +
             '</div>' +
@@ -379,8 +515,8 @@
             '</div>' +
           '</section>' +
 
-          '<aside class="panel quiz-sidebar">' +
-            '<div class="sidebar-head"><span>题号</span><span>' + answeredCount + ' / ' + sess.itemIds.length + '</span></div>' +
+          '<aside class="quiz-sidebar">' +
+            '<div class="sidebar-head"><span>题号</span><span class="tabular">' + answeredCount + ' / ' + sess.itemIds.length + '</span></div>' +
             '<div class="nav-grid">' + navDots + '</div>' +
           '</aside>' +
         '</div>' +
@@ -392,8 +528,14 @@
     var r = ui.lastResult;
     if (!r) return renderHome();
 
+    var resultHeading = r.wrongItems.length === 0
+      ? '本轮全对'
+      : (r.answered < r.total
+          ? '错题与未答 ' + r.wrongItems.length + ' 题'
+          : '错 ' + r.wrongItems.length + ' 题，已入错题本');
+
     var wrongHtml = r.wrongItems.length
-      ? r.wrongItems.map(function (q) {
+      ? '<div class="list-stack">' + r.wrongItems.map(function (q) {
           var res = r.results[q.id] || {};
           var userStr = res.answered ? res.userAnswer + ' (' + (q.options[res.userAnswer] || '') + ')' : '未作答';
           return (
@@ -411,20 +553,17 @@
               '</div>' +
             '</div>'
           );
-        }).join('')
-      : '<div class="panel empty-state"><div class="empty-state-title">全部答对</div></div>';
+        }).join('') + '</div>'
+      : '<div class="panel empty-state"><div class="empty-state-title">本轮全对</div></div>';
 
     return (
       '<main class="app-main is-narrow">' +
         '<section class="panel result-hero">' +
-          '<div class="score-ring ' + (r.accuracy >= 60 ? 'is-pass' : 'is-fail') + '">' +
-            '<span class="score-ring-num">' + r.accuracy + '%</span>' +
-            '<span class="score-ring-den">' + r.correct + ' / ' + r.total + '</span>' +
-          '</div>' +
+          renderResultRing(r.accuracy, r.correct, r.total) +
           '<div>' +
-            '<h1 class="hero-heading" style="font-size:24px;margin:0 0 12px">' + Core.escapeHtml(r.title) + '完成</h1>' +
+            '<h1 class="hero-heading" style="font-size:24px;margin:0 0 var(--space-3)">' + Core.escapeHtml(resultHeading) + '</h1>' +
             '<div class="hero-actions">' +
-              (r.wrongItems.length ? '<button type="button" class="btn btn-primary" data-action="retryResultWrongs">重练本轮错题（' + r.wrongItems.length + '）</button>' : '') +
+              (r.wrongItems.length ? '<button type="button" class="btn btn-primary" data-action="retryResultWrongs">重练这 ' + r.wrongItems.length + ' 题</button>' : '') +
               '<button type="button" class="btn btn-secondary" data-action="startRandom">再来 ' + QUIZ_SIZE + ' 题</button>' +
               '<button type="button" class="btn btn-ghost" data-nav="home">返回</button>' +
             '</div>' +
@@ -433,7 +572,7 @@
 
         '<section>' +
           '<h2 class="section-title">错题与未答（' + r.wrongItems.length + '）</h2>' +
-          '<div class="list-stack">' + wrongHtml + '</div>' +
+          wrongHtml +
         '</section>' +
       '</main>'
     );
@@ -470,7 +609,7 @@
             '</div>'
           );
         }).join('') + '</div>'
-      : '<div class="panel empty-state"><div class="empty-state-title">' + (allWrong.length ? '无匹配错题' : '错题本为空') + '</div></div>';
+      : '<div class="panel empty-state"><div class="empty-state-title">' + (allWrong.length ? '无匹配错题' : '目前没有待清错题') + '</div></div>';
 
     return (
       '<main class="app-main is-narrow">' +
@@ -485,7 +624,11 @@
           '<div class="search-wrap">' + Icons.icon('search', { size: 16 }) +
             '<input type="search" class="text-input" id="wrongSearch" placeholder="搜索英文词汇、例句或中文释义…" value="' + Core.escapeHtml(ui.wrong.search) + '" />' +
           '</div>' +
-          '<label class="toggle-line"><input type="checkbox" id="wrongShowAns" ' + (ui.wrong.showAnswers ? 'checked' : '') + ' />显示答案</label>' +
+          '<label class="toggle-switch">' +
+            '<input type="checkbox" id="wrongShowAns" ' + (ui.wrong.showAnswers ? 'checked' : '') + ' />' +
+            '<span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>' +
+            '<span>显示答案</span>' +
+          '</label>' +
         '</div>' +
         listHtml +
       '</main>'
@@ -530,7 +673,11 @@
       '<main class="app-main">' +
         '<div class="section-row">' +
           '<h1 class="section-title" style="font-size:22px">题库（' + filtered.length + ' / ' + QUESTIONS.length + '）</h1>' +
-          '<label class="toggle-line"><input type="checkbox" id="browseShowAns" ' + (ui.browse.showAnswers ? 'checked' : '') + ' />显示答案</label>' +
+          '<label class="toggle-switch">' +
+            '<input type="checkbox" id="browseShowAns" ' + (ui.browse.showAnswers ? 'checked' : '') + ' />' +
+            '<span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>' +
+            '<span>显示答案</span>' +
+          '</label>' +
         '</div>' +
         '<div class="toolbar">' +
           '<div class="search-wrap">' + Icons.icon('search', { size: 16 }) +

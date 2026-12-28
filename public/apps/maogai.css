@@ -1,35 +1,35 @@
-/* Maogai Theme — scoped to html[data-bank="maogai"] */
+/* Maogai Theme — printed rice-paper exam sheet, scoped to html[data-bank="maogai"] */
 html[data-bank="maogai"] {
-  --bg: #f6f2ea;
-  --surface: #fffdf9;
-  --surface-muted: #ede7dc;
-  --surface-hover: #e5ddd0;
-  --border: #dfd6c8;
-  --border-strong: #c7bba8;
+  --bg: #f5f0e6;
+  --surface: #fffcf6;
+  --surface-muted: #ece6da;
+  --surface-hover: #e3dbcc;
+  --border: #ddd4c5;
+  --border-strong: #c4b7a3;
   --text: #1f1b17;
-  --text-secondary: #544b42;
-  --text-muted: #7c7165;
-  --accent: #9e2a2b;
-  --accent-hover: #7f2021;
+  --text-secondary: #4f463d;
+  --text-muted: #665c52;
+  --accent: #9b2c2c;
+  --accent-hover: #7d2222;
   --accent-soft: #f5e6e5;
   --accent-ink: #fffaf5;
-  --highlight: #8f6b32;
+  --highlight: #856028;
 }
 
 html[data-bank="maogai"][data-theme="dark"] {
-  --bg: #171412;
-  --surface: #211c19;
-  --surface-muted: #2c2622;
-  --surface-hover: #362e29;
-  --border: #3a322c;
-  --border-strong: #4f443c;
-  --text: #f3ede4;
-  --text-secondary: #c7bdb0;
-  --text-muted: #998e81;
-  --accent: #e06c6d;
-  --accent-hover: #ec8283;
-  --accent-soft: rgba(224, 108, 109, 0.16);
-  --accent-ink: #1a1212;
+  --bg: #161311;
+  --surface: #1f1b18;
+  --surface-muted: #2a2521;
+  --surface-hover: #352e29;
+  --border: #39312b;
+  --border-strong: #4e433b;
+  --text: #f2ece3;
+  --text-secondary: #c9beb1;
+  --text-muted: #a69b8e;
+  --accent: #e87b7c;
+  --accent-hover: #f09192;
+  --accent-soft: rgba(232, 123, 124, 0.16);
+  --accent-ink: #1a1111;
   --highlight: #d4aa6a;
 }
 
@@ -49,8 +49,12 @@ html[data-bank="maogai"][data-theme="dark"] {
 }
 
 .mg-type-fill {
-  background: rgba(143, 107, 50, 0.14);
+  background: rgba(133, 96, 40, 0.14);
   color: var(--highlight);
+}
+
+html[data-bank="maogai"][data-theme="dark"] .mg-type-fill {
+  background: rgba(212, 170, 106, 0.16);
 }
 
 .mg-type-essay {
@@ -58,97 +62,16 @@ html[data-bank="maogai"][data-theme="dark"] {
   color: var(--text-secondary);
 }
 
-.mg-hero-card {
-  position: relative;
-  overflow: hidden;
+html[data-bank="maogai"] .folio-sheet,
+html[data-bank="maogai"] .question-card,
+html[data-bank="maogai"] .result-hero {
+  border-top: 2px solid var(--accent);
 }
 
-.mg-hero-card::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--accent);
+html[data-bank="maogai"] .question-stem {
+  letter-spacing: 0.01em;
 }
 
-.mg-exam-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.mg-exam-box {
-  padding: 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.mg-exam-title {
-  font-weight: 700;
-  font-size: 15px;
-}
-
-.mg-exam-desc {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-top: 2px;
-}
-
-.mg-override-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  flex-wrap: wrap;
-}
-
-.essay-card {
-  padding: 28px 30px;
-}
-
-.essay-prompt {
+html[data-bank="maogai"] .browse-stem {
   font-family: var(--font-serif);
-  font-size: clamp(20px, 2.6vw, 25px);
-  font-weight: 700;
-  line-height: 1.4;
-  margin: 14px 0 20px;
-}
-
-.essay-answer-box {
-  margin-top: 16px;
-  padding: 18px 20px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-  border: 1px solid var(--border);
-}
-
-.essay-intro {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 8px;
-  color: var(--text);
-}
-
-.mg-chapter-counts {
-  font-size: 12px;
-  color: var(--text-muted);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-@media (max-width: 720px) {
-  .mg-exam-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .essay-card {
-    padding: 20px 18px;
-  }
 }
