@@ -139,6 +139,7 @@
       );
     }).join('');
 
+    var stripStyle = rows.length > 0 ? ' style="grid-template-columns:repeat(' + rows.length + ', minmax(0, 1fr))"' : '';
     return (
       '<div class="mastery-block">' +
         '<div class="mastery-head">' +
@@ -152,7 +153,7 @@
             '<span class="tabular">已涉 ' + seenUnits + ' / ' + order.length + '</span>' +
           '</span>' +
         '</div>' +
-        '<div class="mastery-strip">' + cols + '</div>' +
+        '<div class="mastery-strip"' + stripStyle + '>' + cols + '</div>' +
       '</div>'
     );
   }
@@ -381,8 +382,8 @@
         bd: bd,
         today: today,
         saved: saved,
-        order: order.slice(0, 12),
-        ticks: ticks.slice(0, 12),
+        order: order,
+        ticks: ticks,
         accent: themeObj ? themeObj.light.accent : '#2b437a',
       };
     });

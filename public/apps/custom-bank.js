@@ -216,7 +216,7 @@
           '</button>'
         );
       }).join('');
-      var gridStyle = rows.length > 0 ? ' style="grid-template-columns:repeat(' + Math.min(rows.length, 12) + ', minmax(24px, 1fr))"' : '';
+      var gridStyle = rows.length > 0 ? ' style="grid-template-columns:repeat(' + rows.length + ', minmax(0, 1fr))"' : '';
       return (
         '<div class="mastery-block">' +
           '<div class="mastery-head">' +

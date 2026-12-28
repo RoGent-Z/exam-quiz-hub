@@ -1142,6 +1142,9 @@ html[data-theme="dark"] .dot-en {
   text-align: center;
   line-height: 1;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Quiz Workspace (de-nested ledger options & borderless sidebar rail) */
