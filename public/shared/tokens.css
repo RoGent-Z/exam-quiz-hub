@@ -149,7 +149,7 @@ a {
   max-width: 1240px;
   margin: 0 auto;
   padding: 0 max(var(--space-5), env(safe-area-inset-right, 0px)) 0 max(var(--space-5), env(safe-area-inset-left, 0px));
-  height: 54px;
+  height: 60px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: stretch;
@@ -163,16 +163,16 @@ a {
   border-radius: var(--radius-xs);
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: 23px;
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
   color: var(--text);
   align-self: center;
   justify-self: start;
-  height: 40px;
+  height: 44px;
 }
 
 .site-brand-btn:hover {
@@ -181,12 +181,12 @@ a {
 
 .site-brand-bars {
   display: inline-flex;
-  gap: 3px;
+  gap: 4px;
 }
 
 .site-brand-bars span {
-  width: 6px;
-  height: 22px;
+  width: 7px;
+  height: 27px;
   border-radius: 1px;
 }
 
@@ -1918,6 +1918,15 @@ html[data-theme="dark"] .dot-en {
 
   .site-brand-text {
     display: none;
+  }
+
+  .site-brand-bars {
+    gap: 3px;
+  }
+
+  .site-brand-bars span {
+    width: 6px;
+    height: 22px;
   }
 
   .bank-switcher {
