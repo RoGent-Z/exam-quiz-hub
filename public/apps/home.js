@@ -139,8 +139,8 @@
           '<span class="mastery-head-meta">' +
             '<span class="mastery-legend">' +
               '<span><i style="background:var(--surface-muted);border:1px solid var(--border-strong)"></i>未做</span>' +
-              '<span><i style="background:var(--bad)"></i>上次错</span>' +
-              '<span><i style="background:var(--ok)"></i>上次对</span>' +
+              '<span><i style="background:var(--bad)"></i>错</span>' +
+              '<span><i style="background:var(--ok)"></i>对</span>' +
             '</span>' +
             '<span class="tabular">已涉 ' + seenUnits + ' / ' + order.length + '</span>' +
           '</span>' +
