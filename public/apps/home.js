@@ -110,7 +110,7 @@
     );
   }
 
-  function renderMasteryStrip(bankKey, pool, groupField, labelField, order, ticks, store, titleText, stripMode) {
+  function renderMasteryStrip(bankKey, pool, groupField, labelField, order, ticks, store, titleText) {
     var stats = (store && store.stats) || {};
     var agg = Object.create(null);
     var i;
@@ -132,38 +132,17 @@
     }
 
     var seenUnits = 0;
-    var isBars = stripMode === 'bars';
     var cols = order.map(function (id) {
       var item = agg[id];
       if (item.practiced > 0) seenUnits += 1;
-      var pct = item.total > 0 ? Math.round((item.practiced / item.total) * 100) : 0;
       var fillH = item.practiced > 0 && item.total > 0
-        ? Math.max(12, pct)
+        ? Math.max(12, Math.round((item.practiced / item.total) * 100))
         : 0;
       var acc = item.attempts > 0 ? Math.round((item.correct / item.attempts) * 100) : null;
       var cls = acc === null ? '' : (acc >= 80 ? 'is-ok' : (acc >= 60 ? 'is-warn' : 'is-bad'));
       var label = item.label || id;
       var tip = label + '：已练 ' + item.practiced + ' / ' + item.total +
         (acc !== null ? '，正确率 ' + acc + '%' : '，未练') + '（点击看题库）';
-      if (isBars) {
-        var rangeMatch = label.match(/（([^）]+)）/);
-        var rangeText = rangeMatch ? rangeMatch[1] : '';
-        var rightText = item.practiced + '/' + item.total + (acc !== null ? ' · ' + acc + '%' : '');
-        return (
-          '<button type="button" class="mastery-col mastery-bar-row" data-jump-bank="' + bankKey + '" data-jump-unit="' + id + '" data-jump-label="' + Core.escapeHtml(label) + '" title="' + Core.escapeHtml(tip) + '" aria-label="' + Core.escapeHtml(tip) + '">' +
-            '<span class="mbar-top">' +
-              '<span class="mbar-left">' +
-                '<span class="mbar-num tabular">' + Core.escapeHtml(item.tick) + '</span>' +
-                (rangeText ? '<span class="mbar-range tabular">' + Core.escapeHtml(rangeText) + '</span>' : '') +
-              '</span>' +
-              '<span class="mbar-meta tabular ' + cls + '">' + Core.escapeHtml(rightText) + '</span>' +
-            '</span>' +
-            '<span class="mbar-track" aria-hidden="true">' +
-              (pct > 0 ? '<span class="mbar-fill ' + cls + '" style="width:' + Math.max(4, pct) + '%"></span>' : '') +
-            '</span>' +
-          '</button>'
-        );
-      }
       return (
         '<button type="button" class="mastery-col" data-jump-bank="' + bankKey + '" data-jump-unit="' + id + '" data-jump-label="' + Core.escapeHtml(label) + '" title="' + Core.escapeHtml(tip) + '" aria-label="' + Core.escapeHtml(tip) + '">' +
           '<div class="mastery-bar-slot">' +
@@ -180,7 +159,7 @@
           '<span class="mastery-title">' + Core.escapeHtml(titleText) + '</span>' +
           '<span class="tabular">已涉 ' + seenUnits + ' / ' + order.length + '</span>' +
         '</div>' +
-        '<div class="mastery-strip' + (isBars ? ' is-bars' : '') + '">' + cols + '</div>' +
+        '<div class="mastery-strip">' + cols + '</div>' +
       '</div>'
     );
   }
@@ -293,8 +272,7 @@
           opts.order,
           opts.ticks,
           opts.store,
-          opts.stripTitle,
-          opts.stripMode
+          opts.stripTitle
         ) +
 
         renderWeakLine(opts.weak) +
@@ -373,7 +351,6 @@
             order: EN_GROUP_ORDER,
             ticks: EN_GROUP_TICKS,
             stripTitle: '分组掌握',
-            stripMode: 'bars',
             store: enStore,
             overview: enOv,
             breakdown: enBd,
