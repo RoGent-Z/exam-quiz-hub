@@ -1,4 +1,4 @@
-# 刷题站合集（exam-quiz-hub）
+# 优绩主义（exam-quiz-hub）
 
 单站点顶部双分页刷题网站（`毛概 1,344` | `英语词汇填空 475`），**每个分页内仅保留「随机刷题」「错题本」「题库」三个功能**，两份题库本地进度完全隔离。
 
@@ -69,7 +69,7 @@ npm run serve
 
 ## 当前状态
 
-- 当前版本：[v0.5.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.1)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
+- 当前版本：[v0.5.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.2)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
 - 顶栏含统一首页仪表盘（`#home`，底部提供极简无框四轴 `E/I · S/N · T/F · J/P` MBTI 偏好条，默认中性、下轮生效）与两科独立分页（`#maogai` / `#english`，各保留随机刷题 / 错题本 / 题库三分页，页内居中细线页签无突兀通栏白条，顶栏锁定位置并带滑动下划线），并提供全站一键全屏按钮与 `theme-color` 六态联动。
 - 已完成移动端与窄屏适配（`viewport-fit=cover` 与安全区适配、`<=680px` 底部拇指操作栏与平面 `题号` 底抽屉、掌握度条点击提示、`>=44px` 触控热区、防 iOS 自动放大 `16px` 输入框、`360px` 原生表格排版与无横向溢出）；底层 FSRS 调度、无偏校准 Beta-Binomial 预测模型与 PC 端鼠标操作保持不变。
 - 自动化测试 `23/23` 通过；已推送并部署至 GitHub Pages。

@@ -7,9 +7,9 @@
   var Modules = window.ExamQuizModules || {};
 
   var BANK_META = {
-    home: { title: '刷题站 · 首页' },
-    maogai: { title: '毛概 · 刷题站' },
-    english: { title: '英语词汇填空 · 刷题站' },
+    home: { title: '优绩主义 · 首页' },
+    maogai: { title: '毛概 · 优绩主义' },
+    english: { title: '英语词汇填空 · 优绩主义' },
   };
 
   var THEME_COLOR_MAP = {
@@ -169,7 +169,7 @@
     activeModule = Modules[bankKey];
 
     document.documentElement.setAttribute('data-bank', bankKey);
-    document.title = (BANK_META[bankKey] && BANK_META[bankKey].title) || '刷题站';
+    document.title = (BANK_META[bankKey] && BANK_META[bankKey].title) || '优绩主义';
     syncThemeColor();
 
     tabButtons.forEach(function (btn) {
