@@ -34,10 +34,12 @@ test('single-site index and legacy redirect pages use only relative local asset 
 test('all browser JS scripts parse without syntax errors', () => {
   const scripts = [
     'shared/quiz-core.js',
+    'shared/bank-store.js',
     'shared/icons.js',
     'shared/shell.js',
     'data/maogai.js',
     'data/english.js',
+    'apps/custom-bank.js',
     'apps/home.js',
     'apps/maogai.js',
     'apps/english.js',
@@ -91,4 +93,6 @@ test('single-site index contains both bank switcher tabs, loads both modules, an
   assert.ok(html.includes(`./shared/shell.js?v=${pkg.version}`));
   assert.ok(html.includes(`./shared/tokens.css?v=${pkg.version}`));
   assert.ok(html.includes(`./shared/quiz-core.js?v=${pkg.version}`));
+  assert.ok(html.includes(`./shared/bank-store.js?v=${pkg.version}`));
+  assert.ok(html.includes(`./apps/custom-bank.js?v=${pkg.version}`));
 });

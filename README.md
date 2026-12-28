@@ -69,7 +69,8 @@ npm run serve
 
 ## 当前状态
 
-- 当前版本：[v0.5.4](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.4)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
+- 当前版本：[v0.6.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.6.0)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
+- 配套题库生成器：[优绩主义 · 题库工坊](https://rogent-z.github.io/youji-bank-studio/)（独立仓库 `RoGent-Z/youji-bank-studio`，同源共享 IndexedDB，生成后可一键跳转回 `#imported/<key>` 自动加载，也支持导出/拖拽 `youji-bank-v1` JSON）。
 - 顶栏含统一首页仪表盘（`#home`，底部提供极简无框四轴 `E/I · S/N · T/F · J/P` MBTI 偏好条，默认中性、下轮生效）与两科独立分页（`#maogai` / `#english`，各保留随机刷题 / 错题本 / 题库三分页，页内居中细线页签无突兀通栏白条，顶栏锁定位置并带滑动下划线），并提供全站一键全屏按钮与 `theme-color` 六态联动。
 - 已完成移动端与窄屏适配（`viewport-fit=cover` 与安全区适配、`<=680px` 底部拇指操作栏与平面 `题号` 底抽屉、掌握度条点击提示、`>=44px` 触控热区、防 iOS 自动放大 `16px` 输入框、`360px` 原生表格排版与无横向溢出）；底层 FSRS 调度、无偏校准 Beta-Binomial 预测模型与 PC 端鼠标操作保持不变。
 - 自动化测试 `23/23` 通过；已推送并部署至 GitHub Pages。

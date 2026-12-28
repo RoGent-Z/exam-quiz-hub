@@ -4,7 +4,10 @@
 
   var Core = window.QuizCore;
   var Icons = window.QuizIcons;
+  var BankStore = window.YoujiBankStore;
+  var CustomBankFactory = window.YoujiCustomBank;
   var Modules = window.ExamQuizModules || {};
+  var STUDIO_URL = 'https://rogent-z.github.io/youji-bank-studio/';
 
   var BANK_META = {
     home: { title: '优绩主义 · 首页' },
@@ -18,13 +21,17 @@
     english: { light: '#f1f4f3', dark: '#0f1515' },
   };
 
+  var customBanks = [];
+  var customBankMap = Object.create(null);
+
   var mountEl = document.getElementById('bankMount');
   var fsBtn = document.getElementById('fullscreenToggle');
   var themeBtn = document.getElementById('themeToggle');
   var themeColorMeta = document.getElementById('themeColorMeta');
-  var tabButtons = Array.prototype.slice.call(document.querySelectorAll('nav [data-bank-tab]'));
+  var importInput = document.getElementById('importJsonInput');
   var switcherEl = document.querySelector('.bank-switcher');
   var navIndicatorEl = document.querySelector('.bank-nav-indicator');
+  var tabButtons = Array.prototype.slice.call(document.querySelectorAll('nav [data-bank-tab]'));
   var brandBtn = document.querySelector('.site-brand-btn');
   var toastEl = document.getElementById('toast');
   var toastTimer = null;
@@ -130,13 +137,178 @@
     }
   }
 
+  function buildThemeVarsCss(tokens) {
+    return (
+      '--bg:' + tokens.bg + ';' +
+      '--surface:' + tokens.surface + ';' +
+      '--surface-muted:' + tokens.surfaceMuted + ';' +
+      '--surface-hover:' + tokens.surfaceHover + ';' +
+      '--border:' + tokens.border + ';' +
+      '--border-strong:' + tokens.borderStrong + ';' +
+      '--text:' + tokens.text + ';' +
+      '--text-secondary:' + tokens.textSecondary + ';' +
+      '--text-muted:' + tokens.textMuted + ';' +
+      '--accent:' + tokens.accent + ';' +
+      '--accent-hover:' + tokens.accentHover + ';' +
+      '--accent-soft:' + tokens.accentSoft + ';' +
+      '--accent-ink:' + tokens.accentInk + ';' +
+      '--highlight:' + tokens.highlight + ';'
+    );
+  }
+
+  function applyCustomBankStylesAndTabs() {
+    if (!BankStore) return;
+    var styleEl = document.getElementById('customBankTheme');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'customBankTheme';
+      document.head.appendChild(styleEl);
+    }
+    var rules = [];
+    customBanks.forEach(function (rec) {
+      var key = rec.key;
+      var theme = BankStore.resolveBankTheme(rec.meta);
+      var l = theme.light;
+      var d = theme.dark;
+      rules.push('html[data-bank="' + key + '"]{' + buildThemeVarsCss(l) + '}');
+      rules.push('html[data-bank="' + key + '"][data-theme="dark"]{' + buildThemeVarsCss(d) + '}');
+      rules.push('html[data-bank="' + key + '"] .folio-sheet,html[data-bank="' + key + '"] .question-card,html[data-bank="' + key + '"] .result-hero{border-top:2px solid var(--accent);}');
+      rules.push('.dot-custom-' + key + '{background:' + l.accent + ';}');
+      rules.push('html[data-theme="dark"] .dot-custom-' + key + '{background:' + d.accent + ';}');
+      rules.push('.subject-card.is-custom-' + key + '{border-top:2px solid ' + l.accent + ';--arc-color:' + l.accent + ';}');
+      rules.push('html[data-theme="dark"] .subject-card.is-custom-' + key + '{border-top-color:' + d.accent + ';--arc-color:' + d.accent + ';}');
+      rules.push('.subject-card.is-custom-' + key + ' .bd-fill{background:' + l.accent + ';}');
+      rules.push('html[data-theme="dark"] .subject-card.is-custom-' + key + ' .bd-fill{background:' + d.accent + ';}');
+      rules.push('.btn-custom-' + key + '{background:' + l.accent + ';color:' + l.accentInk + ';flex:1;}');
+      rules.push('.btn-custom-' + key + ':hover:not(:disabled){background:' + l.accentHover + ';}');
+      rules.push('html[data-theme="dark"] .btn-custom-' + key + '{background:' + d.accent + ';color:' + d.accentInk + ';}');
+      rules.push('html[data-theme="dark"] .btn-custom-' + key + ':hover:not(:disabled){background:' + d.accentHover + ';}');
+      THEME_COLOR_MAP[key] = { light: l.bg, dark: d.bg };
+      BANK_META[key] = { title: (rec.meta && rec.meta.title ? rec.meta.title : key) + ' · 优绩主义' };
+    });
+    styleEl.textContent = rules.join('\n');
+
+    if (switcherEl) {
+      Array.prototype.slice.call(switcherEl.querySelectorAll('[data-custom-tab="1"]')).forEach(function (el) {
+        el.parentNode.removeChild(el);
+      });
+      customBanks.forEach(function (rec) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bank-tab';
+        btn.setAttribute('data-bank-tab', rec.key);
+        btn.setAttribute('data-custom-tab', '1');
+        var label = (rec.meta && (rec.meta.shortTitle || rec.meta.title)) || rec.key;
+        btn.innerHTML =
+          '<span class="bank-dot dot-custom-' + rec.key + '" aria-hidden="true"></span>' +
+          '<span class="bank-tab-name" data-label="' + Core.escapeHtml(label) + '">' + Core.escapeHtml(label) + '</span>' +
+          '<span class="bank-tab-count">' + Number(rec.total || 0).toLocaleString('en-US') + '</span>';
+        btn.addEventListener('click', function () {
+          switchBank(rec.key, null);
+        });
+        switcherEl.insertBefore(btn, navIndicatorEl || null);
+      });
+      switcherEl.classList.toggle('has-many-tabs', customBanks.length > 0);
+      tabButtons = Array.prototype.slice.call(document.querySelectorAll('nav [data-bank-tab]'));
+      tabButtons.forEach(function (btn) {
+        var isActive = btn.getAttribute('data-bank-tab') === activeBank;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+      });
+      syncNavIndicator(true);
+    }
+  }
+
+  function registerCustomBanks(list) {
+    customBanks = Array.isArray(list) ? list : [];
+    customBankMap = Object.create(null);
+    Object.keys(Modules).forEach(function (k) {
+      if (k !== 'home' && k !== 'maogai' && k !== 'english') delete Modules[k];
+    });
+    if (CustomBankFactory) {
+      customBanks.forEach(function (rec) {
+        if (!rec || !rec.key || rec.key === 'home' || rec.key === 'maogai' || rec.key === 'english') return;
+        customBankMap[rec.key] = rec;
+        Modules[rec.key] = CustomBankFactory.create(rec);
+      });
+    }
+    applyCustomBankStylesAndTabs();
+  }
+
+  function importBankObject(rawObj, opts) {
+    if (!BankStore) {
+      showToast('当前环境不支持导入题库');
+      return Promise.reject(new Error('NO_BANK_STORE'));
+    }
+    var check = BankStore.validateAndNormalizeBank(rawObj);
+    if (!check.ok) {
+      var msg = check.errors[0] || '题库格式校验未通过';
+      showToast(msg);
+      return Promise.reject(new Error(msg));
+    }
+    var rec = check.bank;
+    return BankStore.saveCustomBank(rec).then(function (saved) {
+      return BankStore.listCustomBanks().then(function (all) {
+        registerCustomBanks(all);
+        if (!(opts && opts.silent)) {
+          showToast('已导入：' + saved.meta.title + '（' + saved.total + ' 题）');
+        }
+        switchBank(saved.key, 'home', { force: true });
+        return saved;
+      });
+    }).catch(function (err) {
+      showToast('保存失败：' + (err && err.message ? err.message : '未知错误'));
+      throw err;
+    });
+  }
+
+  function importJsonFile(file) {
+    if (!file) return;
+    if (typeof file.text !== 'function') {
+      var reader = new FileReader();
+      reader.onload = function () {
+        try { importBankObject(JSON.parse(String(reader.result || ''))); }
+        catch (_) { showToast('JSON 文件无法解析'); }
+      };
+      reader.readAsText(file);
+      return;
+    }
+    file.text().then(function (text) {
+      var parsed;
+      try { parsed = JSON.parse(text); }
+      catch (_) { showToast('JSON 文件无法解析'); return; }
+      importBankObject(parsed);
+    }).catch(function () {
+      showToast('读取文件失败');
+    });
+  }
+
+  function removeCustomBank(key) {
+    if (!BankStore) return Promise.resolve();
+    return BankStore.deleteCustomBank(key).then(function () {
+      return BankStore.listCustomBanks().then(function (all) {
+        registerCustomBanks(all);
+        delete THEME_COLOR_MAP[key];
+        delete BANK_META[key];
+        showToast('已移除课程');
+        switchBank('home', null, { force: true });
+      });
+    }).catch(function () {
+      showToast('移除失败');
+    });
+  }
+
   function parseHash() {
     var raw = String(window.location.hash || '').replace(/^#\/?/, '').trim();
-    if (!raw) return { bank: null, subview: null };
+    if (!raw) return { bank: null, subview: null, importedKey: null };
     var parts = raw.split('/').filter(Boolean);
-    var bank = parts[0] === 'home' || parts[0] === 'maogai' || parts[0] === 'english' ? parts[0] : null;
+    if (parts[0] === 'imported' && parts[1]) {
+      return { bank: parts[1], subview: 'home', importedKey: parts[1] };
+    }
+    var known = parts[0] === 'home' || parts[0] === 'maogai' || parts[0] === 'english' || Boolean(Modules[parts[0]]);
+    var bank = known ? parts[0] : null;
     var subview = parts[1] || null;
-    return { bank: bank, subview: subview };
+    return { bank: bank, subview: subview, importedKey: null };
   }
 
   function updateHash(bankKey, subview) {
@@ -183,7 +355,14 @@
       initialView: subview || 'home',
       initialChapter: opts && opts.chapter,
       initialGroup: opts && opts.group,
+      initialUnit: opts && (opts.unit || opts.chapter || opts.group),
       showToast: showToast,
+      studioUrl: STUDIO_URL,
+      getCustomBanks: function () { return customBanks.slice(); },
+      openImportDialog: function () { if (importInput) { importInput.value = ''; importInput.click(); } },
+      importJsonFile: importJsonFile,
+      importBankObject: importBankObject,
+      removeCustomBank: removeCustomBank,
       switchBank: function (nextBank, nextView, nextOpts) {
         switchBank(nextBank, nextView, nextOpts);
       },
@@ -243,6 +422,19 @@
   window.addEventListener('hashchange', function () {
     var parsed = parseHash();
     if (!parsed.bank) return;
+    if (parsed.importedKey && BankStore && typeof BankStore.listCustomBanks === 'function') {
+      BankStore.listCustomBanks().then(function (list) {
+        registerCustomBanks(list);
+        if (Modules[parsed.importedKey]) {
+          var rec = customBankMap[parsed.importedKey];
+          switchBank(parsed.importedKey, 'home', { force: true });
+          showToast('已从工坊加载：' + (rec && rec.meta ? rec.meta.title : parsed.importedKey));
+        } else {
+          showToast('未找到导入课程，请改用下载 JSON 导入');
+        }
+      });
+      return;
+    }
     if (parsed.bank !== activeBank) {
       switchBank(parsed.bank, parsed.subview);
     } else if (parsed.subview && activeModule && activeModule.setView) {
@@ -250,8 +442,36 @@
     }
   });
 
+  if (importInput) {
+    importInput.addEventListener('change', function (e) {
+      var file = e.target && e.target.files && e.target.files[0];
+      if (file) importJsonFile(file);
+    });
+  }
+
   renderThemeIcon();
   renderFullscreenIcon();
   var init = parseHash();
-  switchBank(init.bank || 'home', init.subview, { force: true });
+  if (init.bank && Modules[init.bank] && !init.importedKey) {
+    switchBank(init.bank, init.subview, { force: true });
+  } else {
+    switchBank('home', null, { force: true });
+  }
+
+  if (BankStore && typeof BankStore.listCustomBanks === 'function') {
+    BankStore.listCustomBanks().then(function (list) {
+      if (!list.length && !init.importedKey) return;
+      registerCustomBanks(list);
+      var target = parseHash();
+      if (init.importedKey && Modules[init.importedKey]) {
+        var rec = customBankMap[init.importedKey];
+        switchBank(init.importedKey, 'home', { force: true });
+        showToast('已从工坊加载：' + (rec && rec.meta ? rec.meta.title : init.importedKey));
+      } else if (target.bank && Modules[target.bank] && target.bank !== activeBank) {
+        switchBank(target.bank, target.subview, { force: true });
+      } else if (activeBank === 'home') {
+        switchBank('home', null, { force: true });
+      }
+    });
+  }
 })();

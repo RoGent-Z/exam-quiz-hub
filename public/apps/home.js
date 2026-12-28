@@ -195,18 +195,34 @@
     return '<div class="subject-weak-line tabular">最弱：' + Core.escapeHtml(shortLabel(worst.label)) + ' ' + worst.accuracy + '%</div>';
   }
 
-  function renderActivity(mgStore, enStore, nowMs) {
+  function renderFooterTools() {
+    var studioUrl = (hostCtx && hostCtx.studioUrl) || 'https://rogent-z.github.io/youji-bank-studio/';
+    return (
+      '<div class="home-footer-tools">' +
+        '<button type="button" class="footer-tool-btn" data-action="importJson">导入 JSON</button>' +
+        '<span class="footer-tool-sep" aria-hidden="true">·</span>' +
+        '<a class="footer-tool-link" href="' + Core.escapeHtml(studioUrl) + '" target="_blank" rel="noopener noreferrer">题库工坊 ↗</a>' +
+      '</div>'
+    );
+  }
+
+  function renderActivity(mgStore, enStore, customItems, nowMs) {
     var mgDays = Core.getRecentDailyActivity(mgStore, 7, nowMs);
     var enDays = Core.getRecentDailyActivity(enStore, 7, nowMs);
+    var extraDaysList = (customItems || []).map(function (c) {
+      return { color: c.accent, days: Core.getRecentDailyActivity(c.store, 7, nowMs) };
+    });
     var maxTotal = 1;
     var weekTotal = 0;
     var merged = mgDays.map(function (d, i) {
       var mgC = d.count;
       var enC = enDays[i].count;
-      var sum = mgC + enC;
+      var extraSum = 0;
+      extraDaysList.forEach(function (ex) { extraSum += ex.days[i].count; });
+      var sum = mgC + enC + extraSum;
       weekTotal += sum;
       if (sum > maxTotal) maxTotal = sum;
-      return { date: d.date, label: d.label, mg: mgC, en: enC, total: sum, isToday: i === mgDays.length - 1 };
+      return { date: d.date, label: d.label, mg: mgC, en: enC, extra: extraSum, total: sum, isToday: i === mgDays.length - 1 };
     });
 
     return (
@@ -219,17 +235,20 @@
           '<div class="activity-legend">' +
             '<span><i style="background:var(--home-mg)"></i>毛概</span>' +
             '<span><i style="background:var(--home-en)"></i>英语</span>' +
+            (extraDaysList.length ? '<span><i style="background:var(--border-strong)"></i>其他</span>' : '') +
           '</div>' +
         '</div>' +
         '<div class="activity-chart">' +
           merged.map(function (col) {
             var mgH = col.mg > 0 ? Math.max(4, Math.round((col.mg / maxTotal) * 100)) : 0;
             var enH = col.en > 0 ? Math.max(4, Math.round((col.en / maxTotal) * 100)) : 0;
-            var tip = col.date + '：毛概 ' + col.mg + ' / 英语 ' + col.en;
+            var exH = col.extra > 0 ? Math.max(4, Math.round((col.extra / maxTotal) * 100)) : 0;
+            var tip = col.date + '：毛概 ' + col.mg + ' / 英语 ' + col.en + (col.extra > 0 ? ' / 其他 ' + col.extra : '');
             return (
               '<div class="act-col' + (col.isToday ? ' is-today' : '') + '" title="' + Core.escapeHtml(tip) + '">' +
                 '<span class="act-count tabular">' + (col.total > 0 ? col.total : '') + '</span>' +
                 '<div class="act-bar-track">' +
+                  (exH > 0 ? '<div class="act-seg-extra" style="height:' + exH + '%"></div>' : '') +
                   (enH > 0 ? '<div class="act-seg-en" style="height:' + enH + '%"></div>' : '') +
                   (mgH > 0 ? '<div class="act-seg-mg" style="height:' + mgH + '%"></div>' : '') +
                 '</div>' +
@@ -323,14 +342,65 @@
     var mgBd = Core.computeTypeBreakdown(MG_OBJ_POOL, MG_SPECS, mgStore, nowMs);
     var enBd = Core.computeTypeBreakdown(EN_BANK.questions, EN_SPECS, enStore, nowMs);
 
+    var customList = (hostCtx && hostCtx.getCustomBanks) ? hostCtx.getCustomBanks() : [];
+    var OBJ_TYPES = ['single', 'multi', 'judge'];
+    var customItems = customList.map(function (rec) {
+      var cStore = Core.loadStore(rec.key);
+      var qs = Array.isArray(rec.questions) ? rec.questions : [];
+      var objPool = qs.filter(function (q) { return OBJ_TYPES.indexOf(q.type) !== -1; });
+      var pool = objPool.length ? objPool : qs;
+      var presentTypes = OBJ_TYPES.filter(function (t) { return objPool.some(function (q) { return q.type === t; }); });
+      var qSize = Math.min(Math.max(5, Math.min(200, Math.floor(Number(rec.meta && rec.meta.quizSize) || 50))), objPool.length || 50);
+      var countMap = {};
+      presentTypes.forEach(function (t) { countMap[t] = objPool.filter(function (q) { return q.type === t; }).length; });
+      var alloc = objPool.length ? Core.allocateByTypeProportion(countMap, qSize) : {};
+      var labelMap = { single: '单选题', multi: '多选题', judge: '判断题' };
+      var specs = presentTypes.map(function (t, idx) {
+        var prior = t === 'multi' ? 0.1 : (t === 'judge' ? 0.5 : 0.25);
+        return { type: t, label: labelMap[t], maxScore: presentTypes.length === 1 ? 100 : (alloc[t] || 0) * 2, prior: prior };
+      });
+      if (specs.length > 1) {
+        var sum = specs.slice(0, -1).reduce(function (a, b) { return a + b.maxScore; }, 0);
+        specs[specs.length - 1].maxScore = Math.max(0, qSize * 2 - sum);
+      }
+      var ov = Core.computeOverview(pool, cStore);
+      var bd = specs.length ? Core.computeTypeBreakdown(objPool, specs, cStore, nowMs) : { rows: [], total: { coverage: ov.total ? (ov.practiced / ov.total * 100) : 0, accuracy: null, estimatedScore: null, scoreMargin: null } };
+      var units = (Array.isArray(rec.units) ? rec.units : []).filter(function (u) {
+        return pool.some(function (q) { return q.unitId === u.id; });
+      });
+      var order = units.map(function (u) { return u.id; });
+      var ticks = units.map(function (u) { return u.tick || u.label || u.id; });
+      var today = Core.getRecentDailyActivity(cStore, 1, nowMs)[0].count;
+      var saved = cStore.activeSession && Array.isArray(cStore.activeSession.itemIds) && cStore.activeSession.itemIds.length ? cStore.activeSession : null;
+      var themeObj = window.YoujiBankStore ? window.YoujiBankStore.resolveBankTheme(rec.meta) : null;
+      return {
+        rec: rec,
+        store: cStore,
+        pool: pool,
+        ov: ov,
+        bd: bd,
+        today: today,
+        saved: saved,
+        order: order.slice(0, 12),
+        ticks: ticks.slice(0, 12),
+        accent: themeObj ? themeObj.light.accent : '#2b437a',
+      };
+    });
+
+    var customToday = customItems.reduce(function (a, c) { return a + c.today; }, 0);
+    var customTotal = customItems.reduce(function (a, c) { return a + c.ov.total; }, 0);
+    var customPracticed = customItems.reduce(function (a, c) { return a + c.ov.practiced; }, 0);
+    var customWrong = customItems.reduce(function (a, c) { return a + c.ov.wrongCount; }, 0);
+    var customAttempts = customItems.reduce(function (a, c) { return a + c.ov.totalAttempts; }, 0);
+
     var mgToday = Core.getRecentDailyActivity(mgStore, 1, nowMs)[0].count;
     var enToday = Core.getRecentDailyActivity(enStore, 1, nowMs)[0].count;
-    var todayTotal = mgToday + enToday;
-    var totalPool = mgOv.total + enOv.total;
-    var totalPracticed = mgOv.practiced + enOv.practiced;
+    var todayTotal = mgToday + enToday + customToday;
+    var totalPool = mgOv.total + enOv.total + customTotal;
+    var totalPracticed = mgOv.practiced + enOv.practiced + customPracticed;
     var totalCovPct = totalPool > 0 ? (totalPracticed / totalPool * 100).toFixed(1) : '0.0';
-    var totalWrong = mgOv.wrongCount + enOv.wrongCount;
-    var totalAttempts = mgOv.totalAttempts + enOv.totalAttempts;
+    var totalWrong = mgOv.wrongCount + enOv.wrongCount + customWrong;
+    var totalAttempts = mgOv.totalAttempts + enOv.totalAttempts + customAttempts;
 
     var mgWeak = Core.getWeakestGroups(MG_OBJ_POOL, mgStore, 'chapterId', 'chapter', 10);
     var enWeak = Core.getWeakestGroups(EN_BANK.questions, enStore, 'groupId', 'group', 10);
@@ -341,6 +411,30 @@
     var enSaved = enStore.activeSession && Array.isArray(enStore.activeSession.itemIds) && enStore.activeSession.itemIds.length
       ? enStore.activeSession
       : null;
+
+    var customCardsHtml = customItems.length
+      ? '<section class="home-custom-grid">' + customItems.map(function (c) {
+          var meta = c.rec.meta || {};
+          return renderSubjectCard({
+            bankKey: c.rec.key,
+            variantClass: 'is-custom-' + c.rec.key,
+            btnClass: 'btn-custom-' + c.rec.key,
+            title: meta.title || c.rec.key,
+            countMeta: c.ov.total.toLocaleString('en-US') + ' 题',
+            pool: c.pool,
+            groupField: 'unitId',
+            labelField: 'unit',
+            order: c.order,
+            ticks: c.ticks,
+            stripTitle: (meta.unitLabel || '单元') + '掌握',
+            store: c.store,
+            overview: c.ov,
+            breakdown: c.bd,
+            weak: Core.getWeakestGroups(c.pool, c.store, 'unitId', 'unit', 10),
+            saved: c.saved,
+          });
+        }).join('') + '</section>'
+      : '';
 
     appEl.innerHTML =
       '<main class="app-main">' +
@@ -382,13 +476,14 @@
             saved: enSaved,
           }) +
         '</section>' +
+        customCardsHtml +
 
         '<section class="panel home-ledger-band">' +
           '<div class="ledger-today">' +
             '<div class="ledger-today-top">' +
               '<span class="ledger-today-label">今日已刷</span>' +
               '<span class="ledger-today-val tabular">' + todayTotal + '</span>' +
-              '<span class="ledger-today-sub">' + (todayTotal === 0 ? '今日还没刷' : '毛概 ' + mgToday + ' · 英语 ' + enToday) + '</span>' +
+              '<span class="ledger-today-sub">' + (todayTotal === 0 ? '今日还没刷' : '毛概 ' + mgToday + ' · 英语 ' + enToday + (customToday > 0 ? ' · 其他 ' + customToday : '')) + '</span>' +
             '</div>' +
             '<div class="ledger-mini-list">' +
               '<div class="ledger-mini-row">' +
@@ -407,16 +502,17 @@
               '<div class="ledger-mini-row">' +
                 '<span class="ledger-mini-label">待清错题</span>' +
                 '<span class="ledger-mini-right">' +
-                  '<span class="ledger-mini-sub tabular">毛概 ' + mgOv.wrongCount + ' · 英语 ' + enOv.wrongCount + '</span>' +
+                  '<span class="ledger-mini-sub tabular">毛概 ' + mgOv.wrongCount + ' · 英语 ' + enOv.wrongCount + (customWrong > 0 ? ' · 其他 ' + customWrong : '') + '</span>' +
                   '<span class="ledger-mini-val tabular">' + totalWrong + '</span>' +
                 '</span>' +
               '</div>' +
             '</div>' +
           '</div>' +
-          renderActivity(mgStore, enStore, nowMs) +
+          renderActivity(mgStore, enStore, customItems, nowMs) +
         '</section>' +
 
         renderProfileStrip() +
+        renderFooterTools() +
       '</main>';
   }
 
@@ -442,13 +538,18 @@
       if (hostCtx && hostCtx.showToast) hostCtx.showToast('已恢复默认 · 下轮生效');
       return;
     }
+    var act = e.target.closest('[data-action="importJson"]');
+    if (act && hostCtx && hostCtx.openImportDialog) {
+      hostCtx.openImportDialog();
+      return;
+    }
     var col = e.target.closest('.mastery-col');
     if (col) {
       var bank = col.getAttribute('data-jump-bank');
       var unit = col.getAttribute('data-jump-unit');
       var label = col.getAttribute('data-jump-label');
       if (bank && unit && hostCtx && hostCtx.switchBank) {
-        var opts = bank === 'maogai' ? { chapter: unit } : { group: unit };
+        var opts = bank === 'maogai' ? { chapter: unit } : (bank === 'english' ? { group: unit } : { unit: unit });
         var toastFn = hostCtx.showToast;
         hostCtx.switchBank(bank, 'browse', opts);
         if (toastFn && label) toastFn('已筛选：' + label);
@@ -463,17 +564,45 @@
     hostCtx.switchBank(go.getAttribute('data-go-bank'), go.getAttribute('data-go-view') || 'home');
   }
 
+  function onDragOver(e) {
+    if (!mounted || !appEl) return;
+    e.preventDefault();
+    appEl.classList.add('is-drop-active');
+  }
+
+  function onDragLeave(e) {
+    if (!mounted || !appEl) return;
+    if (e.target === appEl) appEl.classList.remove('is-drop-active');
+  }
+
+  function onDrop(e) {
+    if (!mounted || !appEl) return;
+    e.preventDefault();
+    appEl.classList.remove('is-drop-active');
+    var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file && hostCtx && hostCtx.importJsonFile) hostCtx.importJsonFile(file);
+  }
+
   function mount(container, ctx) {
     appEl = container;
     hostCtx = ctx || {};
     mounted = true;
     appEl.addEventListener('click', onClick);
+    appEl.addEventListener('dragover', onDragOver);
+    appEl.addEventListener('dragleave', onDragLeave);
+    appEl.addEventListener('drop', onDrop);
     render();
   }
 
   function unmount() {
     if (!mounted) return;
-    if (appEl) appEl.removeEventListener('click', onClick);
+    if (appEl) {
+      appEl.removeEventListener('click', onClick);
+      appEl.removeEventListener('dragover', onDragOver);
+      appEl.removeEventListener('dragleave', onDragLeave);
+      appEl.removeEventListener('drop', onDrop);
+      appEl.classList.remove('is-drop-active');
+    }
     mounted = false;
     appEl = null;
     hostCtx = null;

@@ -12,7 +12,8 @@
 
 | 版本 | 日期 | 标签 / Release | 提交 | 主要内容 |
 | --- | --- | --- | --- | --- |
-| v0.5.4 | 2026-12-28 | [v0.5.4](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.4) | `main` | 继续放大桌面端 Logo（双竖条 `6×22px → 7×27px`、字号 `19px → 23px`、顶栏 `54px → 60px`，移动端维持 `6×22px`） |
+| v0.6.0 | 2026-12-28 | [v0.6.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.6.0) | `main` | 支持自定义课程卡片与 `youji-bank-v1` 标准协议：共享同源 IndexedDB（`youji-shared-banks`）、通用课程引擎 `custom-bank.js`、8 套预校准书卷色板与自定义 WCAG 配色、首页拖拽/点击 `导入 JSON` 及 `题库工坊 ↗` 互跳（支持 `#imported/<key>` 跳转即加载） |
+| v0.5.4 | 2026-12-28 | [v0.5.4](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.4) | `2c2cae8` | 继续放大桌面端 Logo（双竖条 `6×22px → 7×27px`、字号 `19px → 23px`、顶栏 `54px → 60px`，移动端维持 `6×22px`） |
 | v0.5.3 | 2026-12-28 | [v0.5.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.3) | `902d292` | 顶栏 Logo 适度放大（双竖条 `5×17px → 6×22px`、字号 `16.5px → 19px`），英语题库展示名统一改为「基础学术英语」（窄屏缩写保留 `英语`） |
 | v0.5.2 | 2026-12-28 | [v0.5.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.2) | `6dedb90` | 网站更名为「优绩主义」（顶栏品牌名、各分页标题与 iOS 主屏幕名称，仓库名与访问链接不变） |
 | v0.5.1 | 2026-12-28 | [v0.5.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.5.1) | `637f9de` | 题库与错题本对齐优化：题型筛选首项左边缘归零对齐、章节/分组快切按钮等宽铺满整行、题单外框完整闭合、桌面端选项统一规整为两列（移动端单列） |
@@ -35,6 +36,15 @@
 | v0.0.3 | 2026-12-27 | [v0.0.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.3) | `dc35db5` | 移除题目卡片中的权重值（`1p`）、题库序号（`#222`）、`滚轮切题`/`右键确认`提示及权重变化标签，改为显示所属章节/分组 |
 | v0.0.2 | 2026-12-27 | [v0.0.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.2) | `ace6687` | 为全部静态 JS/CSS/图标添加 `?v=0.0.2` 版本参数并加入单测校验，避免 GitHub Pages `max-age=600` 浏览器缓存导致更新延迟 |
 | v0.0.1 | 2026-12-27 | [v0.0.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.1) | `48bbb51`（功能基线 `5e2b5c9`） | 单站顶部双分页（毛概 1,344 / 英语词汇填空 475）、极简三分页（随机刷题 / 错题本 / 题库）、固定 50 题按比例分配（毛概 23/16/11）、`1p / 首错 6p / ×0.9 / ×1.1` 精确权重、PC 滚轮切题与左键直出/多选右键确认、分题型覆盖率/正确率/加权推测得分表 |
+
+## v0.6.0 — 2026-12-28
+
+- **自定义课程卡片与 `youji-bank-v1` 协议**：
+  - 新增 `public/shared/bank-store.js`：统一校验/规范化 `youji-bank-v1` JSON（确定性哈希 ID、缺省按 50 题自动分组、严格 XSS 纯文本处理）、8 套预校准书卷色板与自定义 WCAG 亮度/对比度派生器（含夜间模式自动降饱和生成）、同源共享 IndexedDB（`youji-shared-banks` / `banks`）。
+  - 新增 `public/apps/custom-bank.js`：任何导入的课程自动获得完整的三分页（随机刷题 / 错题本 / 题库）、独立本地进度空间、灰红绿掌握度条与跳转筛选、PC 滚轮/左键/右键与移动端底栏抽屉，以及单科 `导出 JSON` / `移除课程`。
+  - 首页底部新增极简无扰的 `导入 JSON`（支持直接拖拽 `.json` 文件到首页）与 `题库工坊 ↗` 超链接（指向独立仓库 `https://rogent-z.github.io/youji-bank-studio/`）；支持从工坊跳转回 `#imported/<key>` 时自动从同源 IndexedDB 加载并直达新课程。
+  - 无自定义课程时首页双卡与顶栏外观与 `v0.5.4` 完全一致。
+- 静态资源缓存参数同步升至 `?v=0.6.0`。
 
 ## v0.5.4 — 2026-12-28
 

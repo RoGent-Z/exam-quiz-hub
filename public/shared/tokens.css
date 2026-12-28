@@ -218,6 +218,32 @@ html[data-theme="dark"] .bar-en {
   justify-self: center;
 }
 
+.bank-switcher.has-many-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bank-switcher.has-many-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.mastery-strip.is-dynamic {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mastery-strip.is-dynamic::-webkit-scrollbar {
+  display: none;
+}
+
+.custom-bank-ops {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .bank-tab {
   border: 0;
   border-bottom: 2px solid transparent;
