@@ -12,13 +12,28 @@
 
 | 版本 | 日期 | 标签 / Release | 提交 | 主要内容 |
 | --- | --- | --- | --- | --- |
-| v0.3.0 | 2026-12-28 | [v0.3.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.3.0) | `main` | 17 项 UI/UX 审查重构：非对称布局与统一纸页、去阴影/毛玻璃/框套框与胶囊圆角（`2/4/6/8px`）、内联 SVG 预测分半圆仪表弧与结果比例环、10 列章节/分组掌握度条、视觉操作（方框多选/比例筛选条/滑动开关）、处境化文案、修复英文薄弱标签截断与未练 `0%` 误显、暗色对比度 AA 修复 |
+| v0.4.0 | 2026-12-28 | [v0.4.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.0) | `main` | 移动网页端适配与整站全屏：顶栏全屏开关（兼容 `webkit` / 系统退出同步 / iOS 提示）、`viewport-fit=cover` 与动态 `theme-color`、底部固定拇指栏与扁平 `题号` 抽屉、10 列掌握度条点击提示、`>=44px` 触控区、iOS `16px` 防缩放、`360px` 统计表零滚动与 `3×2` 题型筛选 |
+| v0.3.0 | 2026-12-28 | [v0.3.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.3.0) | `6428546` | 17 项 UI/UX 审查重构：非对称布局与统一纸页、去阴影/毛玻璃/框套框与胶囊圆角（`2/4/6/8px`）、内联 SVG 预测分半圆仪表弧与结果比例环、10 列章节/分组掌握度条、视觉操作（方框多选/比例筛选条/滑动开关）、处境化文案、修复英文薄弱标签截断与未练 `0%` 误显、暗色对比度 AA 修复 |
 | v0.2.1 | 2026-12-27 | [v0.2.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.2.1) | `f987c43` | 蒙特卡洛校准修正：以无偏汇总 Beta-Binomial 层级经验贝叶斯消除小样本截断 logit 的 Jensen 偏差与 `6p` 错题重抽引发的可选停时偏差（10 轮 `MAE` 1.53 优于原始正确率 1.71，`bias` 从 +3.64 降至 +0.20） |
 | v0.2.0 | 2026-12-27 | [v0.2.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.2.0) | `ed257e7` | 新增统一首页仪表盘（`#home`，双科推测得分、薄弱章节/分组与近 7 日刷题量）；推送与预测模型升级为 FSRS 幂律遗忘 + 动态难度 + 章节薄弱加权 + 3PL-Rasch Logit 层级经验贝叶斯 |
 | v0.1.0 | 2026-12-27 | [v0.1.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.1.0) | `e3306e2` | 升级智能题目推送模型（保留 `1p/6p/×0.9/×1.1` 基础权重，叠加遗忘间隔回访、轮次冷却与章节均衡）与层级经验贝叶斯 + EWMA 近期加权 + 艾宾浩斯遗忘得分率预测模型（含总分 `±` 误差区间） |
 | v0.0.3 | 2026-12-27 | [v0.0.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.3) | `dc35db5` | 移除题目卡片中的权重值（`1p`）、题库序号（`#222`）、`滚轮切题`/`右键确认`提示及权重变化标签，改为显示所属章节/分组 |
 | v0.0.2 | 2026-12-27 | [v0.0.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.2) | `ace6687` | 为全部静态 JS/CSS/图标添加 `?v=0.0.2` 版本参数并加入单测校验，避免 GitHub Pages `max-age=600` 浏览器缓存导致更新延迟 |
 | v0.0.1 | 2026-12-27 | [v0.0.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.1) | `48bbb51`（功能基线 `5e2b5c9`） | 单站顶部双分页（毛概 1,344 / 英语词汇填空 475）、极简三分页（随机刷题 / 错题本 / 题库）、固定 50 题按比例分配（毛概 23/16/11）、`1p / 首错 6p / ×0.9 / ×1.1` 精确权重、PC 滚轮切题与左键直出/多选右键确认、分题型覆盖率/正确率/加权推测得分表 |
+
+## v0.4.0 — 2026-12-28
+
+- **整站全屏与移动端 Meta**：
+  - 顶栏新增 `#fullscreenToggle` 全屏按钮（`maximize`/`minimize` 矢量图标），调用根元素 Fullscreen API（兼容 `webkit`），监听 `fullscreenchange`/`webkitfullscreenchange` 同步系统退出，跨分页保持全屏；不支持时诚实提示“当前浏览器不支持全屏，可添加到主屏幕”，拒绝时提示“无法进入全屏”。
+  - 补充 `viewport-fit=cover`、`mobile-web-app-capable`、`apple-mobile-web-app-capable`、`status-bar-style=default` 及随 3 分页 × 明/暗 6 套底色实时同步的 `#themeColorMeta`。
+- **单手刷题与触控体验（严格延续 `v0.3.0` 的 17 项印刷纸感规范）**：
+  - `<=680px` 启用固定扁平 `.quiz-dock` 拇指栏（`上一题` | `题号 X/50` | 毛概多选未提交显示 `确认（N）`，否则 `下一题`/`看结果`），复用 `.quiz-sidebar` 作为扁平底部抽屉（`Escape`/遮罩/`×`/跳题均关闭，零阴影、零毛玻璃），并同步 `body.has-quiz-dock` 抬高 Toast 与正文底部留白。
+  - 全站支持 `env(safe-area-inset-*)` 安全区、`touch-action: manipulation`、`>=44px` 触控区、移动端输入框 `16px` 防 iOS 自动放大。
+  - 10 列掌握度条改用原生 `<button class="mastery-col">`，点击弹出详情 Toast（触屏无需悬停）。
+- **窄屏排版修正（`360px–480px`）**：
+  - `<=480px` 隐藏重复的左上角 `.site-brand-btn`，为全屏/主题按钮留出 `44×44px` 与 `242px` 分页切换栏；毛概题库筛选改用 `3×2` 清晰网格。
+  - `.data-table` 在 `360px` 屏宽内原生完整排下、零横向滚动；`<=420px` 首页卡片得分弧居中置于 3 列指标上方。
+- 静态资源缓存参数同步升至 `?v=0.4.0`。
 
 ## v0.3.0 — 2026-12-28
 

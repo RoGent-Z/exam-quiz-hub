@@ -501,12 +501,16 @@ html[data-bank="home"][data-theme="dark"] {
     gap: var(--space-3);
   }
 
+  .score-arc-wrap.is-compact {
+    width: 112px;
+  }
+
   .subject-mini-stats {
-    gap: var(--space-2);
+    gap: 6px;
   }
 
   .subject-mini-val {
-    font-size: 17px;
+    font-size: 15.5px;
   }
 
   .bd-row {
@@ -525,11 +529,39 @@ html[data-bank="home"][data-theme="dark"] {
   }
 
   .activity-chart {
-    gap: 4px;
+    gap: 2px;
+  }
+
+  .act-bar-track .act-seg-en,
+  .act-bar-track .act-seg-mg {
+    width: min(28px, 76%);
   }
 
   .act-day {
-    font-size: 11px;
-    padding: 0 2px;
+    font-size: 10.5px;
+    padding: 0 1px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .subject-score-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .subject-gauge-col {
+    align-items: center;
+  }
+
+  .subject-mini-stats {
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-2);
+    text-align: center;
+  }
+
+  .subject-mini-val {
+    font-size: 17px;
   }
 }

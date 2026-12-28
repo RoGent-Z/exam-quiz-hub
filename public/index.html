@@ -2,13 +2,17 @@
 <html lang="zh-CN" data-bank="home">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f1ea" id="themeColorMeta" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>刷题站 · 首页</title>
-  <link rel="icon" href="./favicon.svg?v=0.3.0" type="image/svg+xml" />
-  <link rel="stylesheet" href="./shared/tokens.css?v=0.3.0" />
-  <link rel="stylesheet" href="./apps/home.css?v=0.3.0" />
-  <link rel="stylesheet" href="./apps/maogai.css?v=0.3.0" />
-  <link rel="stylesheet" href="./apps/english.css?v=0.3.0" />
+  <link rel="icon" href="./favicon.svg?v=0.4.0" type="image/svg+xml" />
+  <link rel="stylesheet" href="./shared/tokens.css?v=0.4.0" />
+  <link rel="stylesheet" href="./apps/home.css?v=0.4.0" />
+  <link rel="stylesheet" href="./apps/maogai.css?v=0.4.0" />
+  <link rel="stylesheet" href="./apps/english.css?v=0.4.0" />
 </head>
 <body>
   <header class="site-header">
@@ -39,6 +43,7 @@
       </nav>
 
       <div class="site-header-actions">
+        <button type="button" class="icon-btn" id="fullscreenToggle" aria-label="进入全屏" aria-pressed="false"></button>
         <button type="button" class="icon-btn" id="themeToggle" aria-label="切换深浅色主题"></button>
       </div>
     </div>
@@ -47,13 +52,13 @@
   <div id="bankMount"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./shared/quiz-core.js?v=0.3.0"></script>
-  <script src="./shared/icons.js?v=0.3.0"></script>
-  <script src="./data/maogai.js?v=0.3.0"></script>
-  <script src="./data/english.js?v=0.3.0"></script>
-  <script src="./apps/home.js?v=0.3.0"></script>
-  <script src="./apps/maogai.js?v=0.3.0"></script>
-  <script src="./apps/english.js?v=0.3.0"></script>
-  <script src="./shared/shell.js?v=0.3.0"></script>
+  <script src="./shared/quiz-core.js?v=0.4.0"></script>
+  <script src="./shared/icons.js?v=0.4.0"></script>
+  <script src="./data/maogai.js?v=0.4.0"></script>
+  <script src="./data/english.js?v=0.4.0"></script>
+  <script src="./apps/home.js?v=0.4.0"></script>
+  <script src="./apps/maogai.js?v=0.4.0"></script>
+  <script src="./apps/english.js?v=0.4.0"></script>
+  <script src="./shared/shell.js?v=0.4.0"></script>
 </body>
 </html>

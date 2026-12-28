@@ -109,12 +109,12 @@
       var tip = (item.label || id) + '：已练 ' + item.practiced + ' / ' + item.total +
         (acc !== null ? '，正确率 ' + acc + '%' : '，未练');
       return (
-        '<div class="mastery-col" title="' + Core.escapeHtml(tip) + '">' +
+        '<button type="button" class="mastery-col" title="' + Core.escapeHtml(tip) + '">' +
           '<div class="mastery-bar-slot">' +
             (fillH > 0 ? '<div class="mastery-bar-fill ' + cls + '" style="height:' + fillH + '%"></div>' : '') +
           '</div>' +
           '<span class="mastery-tick">' + Core.escapeHtml(item.tick) + '</span>' +
-        '</div>'
+        '</button>'
       );
     }).join('');
     return (
@@ -153,6 +153,7 @@
 
   var ui = {
     view: 'home', // home | quiz | result | wrong | browse
+    navOpen: false,
     session: null,
     lastResult: null,
     wrong: {
@@ -218,6 +219,7 @@
       results: {},
     };
     saveActiveSession();
+    ui.navOpen = false;
     ui.view = 'quiz';
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -238,6 +240,7 @@
       results: {},
     };
     saveActiveSession();
+    ui.navOpen = false;
     ui.view = 'quiz';
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -260,6 +263,7 @@
       drafts: saved.drafts || {},
       results: saved.results || {},
     };
+    ui.navOpen = false;
     ui.view = 'quiz';
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -319,6 +323,7 @@
     };
 
     ui.session = null;
+    ui.navOpen = false;
     store.activeSession = null;
     persist();
     ui.view = 'result';
@@ -515,11 +520,23 @@
             '</div>' +
           '</section>' +
 
-          '<aside class="quiz-sidebar">' +
-            '<div class="sidebar-head"><span>题号</span><span class="tabular">' + answeredCount + ' / ' + sess.itemIds.length + '</span></div>' +
+          '<div class="nav-sheet-backdrop' + (ui.navOpen ? ' is-open' : '') + '" data-action="closeNavSheet"></div>' +
+          '<aside class="quiz-sidebar' + (ui.navOpen ? ' is-open' : '') + '">' +
+            '<div class="sidebar-head">' +
+              '<span>题号</span>' +
+              '<span class="tabular">' + answeredCount + ' / ' + sess.itemIds.length + '</span>' +
+              '<button type="button" class="icon-btn nav-sheet-close" data-action="closeNavSheet" aria-label="关闭题号">' + Icons.icon('x', { size: 16 }) + '</button>' +
+            '</div>' +
             '<div class="nav-grid">' + navDots + '</div>' +
           '</aside>' +
         '</div>' +
+        '<nav class="quiz-dock" aria-label="刷题操作">' +
+          '<button type="button" class="btn btn-secondary" data-action="prevQ" ' + (sess.index === 0 ? 'disabled' : '') + '>' + Icons.icon('chevronLeft', { size: 16 }) + '上一题</button>' +
+          '<button type="button" class="btn btn-ghost quiz-dock-nav-btn tabular" data-action="toggleNavSheet" aria-expanded="' + (ui.navOpen ? 'true' : 'false') + '">题号 ' + (sess.index + 1) + '/' + sess.itemIds.length + '</button>' +
+          (isLast
+            ? '<button type="button" class="btn btn-primary" data-action="finish">看结果</button>'
+            : '<button type="button" class="btn btn-primary" data-action="nextQ">下一题' + Icons.icon('chevronRight', { size: 16 }) + '</button>') +
+        '</nav>' +
       '</main>'
     );
   }
@@ -709,6 +726,9 @@
     else if (ui.view === 'browse') body = renderBrowse();
     else body = renderHome();
 
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('has-quiz-dock', mounted && ui.view === 'quiz' && Boolean(ui.session));
+    }
     appEl.innerHTML = renderSubnav() + body;
     bindInputs();
   }
@@ -753,10 +773,18 @@
   }
 
   function onClick(e) {
+    var col = e.target.closest('.mastery-col');
+    if (col) {
+      var tip = col.getAttribute('title');
+      if (tip) showToast(tip);
+      return;
+    }
+
     var navBtn = e.target.closest('[data-nav]');
     if (navBtn) {
       e.preventDefault();
       if (ui.view === 'quiz' && ui.session) saveActiveSession();
+      ui.navOpen = false;
       ui.view = navBtn.getAttribute('data-nav');
       render();
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -774,6 +802,7 @@
     var jumpBtn = e.target.closest('[data-jump]');
     if (jumpBtn && ui.session) {
       ui.session.index = Number(jumpBtn.getAttribute('data-jump'));
+      ui.navOpen = false;
       saveActiveSession();
       render();
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -811,8 +840,17 @@
     else if (act === 'resume') resumeSession();
     else if (act === 'backHome') {
       saveActiveSession();
+      ui.navOpen = false;
       ui.view = 'home';
       render();
+    } else if (act === 'toggleNavSheet') {
+      ui.navOpen = !ui.navOpen;
+      render();
+    } else if (act === 'closeNavSheet') {
+      if (ui.navOpen) {
+        ui.navOpen = false;
+        render();
+      }
     } else if (act === 'prevQ') moveQuestion(-1);
     else if (act === 'nextQ') moveQuestion(1);
     else if (act === 'finish') finishRound();
@@ -848,6 +886,12 @@
     var q = BY_ID[ui.session.itemIds[ui.session.index]];
     if (!q) return;
 
+    if (e.key === 'Escape' && ui.navOpen) {
+      e.preventDefault();
+      ui.navOpen = false;
+      render();
+      return;
+    }
     if (e.key === 'ArrowLeft') { e.preventDefault(); moveQuestion(-1); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); moveQuestion(1); return; }
     if (e.key === 'Enter') { e.preventDefault(); moveQuestion(1); return; }
@@ -897,6 +941,10 @@
   function unmount() {
     if (!mounted) return;
     if (ui.view === 'quiz' && ui.session) saveActiveSession();
+    ui.navOpen = false;
+    if (document.body && document.body.classList) {
+      document.body.classList.remove('has-quiz-dock');
+    }
     if (appEl) appEl.removeEventListener('click', onClick);
     window.removeEventListener('wheel', onWheel);
     document.removeEventListener('keydown', onKeyDown);
@@ -910,6 +958,7 @@
     var valid = ['home', 'wrong', 'browse'];
     if (valid.indexOf(viewName) === -1) return;
     if (ui.view === 'quiz' && ui.session) saveActiveSession();
+    ui.navOpen = false;
     ui.view = viewName;
     render();
   }

@@ -12,8 +12,16 @@
     english: { title: '英语词汇填空 · 刷题站' },
   };
 
+  var THEME_COLOR_MAP = {
+    home: { light: '#f4f1ea', dark: '#121210' },
+    maogai: { light: '#f5f0e6', dark: '#161311' },
+    english: { light: '#f1f4f3', dark: '#0f1515' },
+  };
+
   var mountEl = document.getElementById('bankMount');
+  var fsBtn = document.getElementById('fullscreenToggle');
   var themeBtn = document.getElementById('themeToggle');
+  var themeColorMeta = document.getElementById('themeColorMeta');
   var tabButtons = Array.prototype.slice.call(document.querySelectorAll('nav [data-bank-tab]'));
   var brandBtn = document.querySelector('.site-brand-btn');
   var toastEl = document.getElementById('toast');
@@ -36,6 +44,63 @@
 
   function renderThemeIcon() {
     themeBtn.innerHTML = Icons.icon(currentTheme === 'dark' ? 'sun' : 'moon', { size: 17 });
+  }
+
+  function syncThemeColor() {
+    if (!themeColorMeta) return;
+    var palette = THEME_COLOR_MAP[activeBank || 'home'] || THEME_COLOR_MAP.home;
+    themeColorMeta.setAttribute('content', palette[currentTheme] || palette.light);
+  }
+
+  function getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function renderFullscreenIcon() {
+    if (!fsBtn) return;
+    var isFs = Boolean(getFullscreenElement());
+    fsBtn.innerHTML = Icons.icon(isFs ? 'minimize' : 'maximize', { size: 17 });
+    fsBtn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+    fsBtn.setAttribute('aria-label', isFs ? '退出全屏' : '进入全屏');
+  }
+
+  function toggleFullscreen() {
+    var root = document.documentElement;
+    if (getFullscreenElement()) {
+      var exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof exitFn !== 'function') {
+        showToast('无法退出全屏');
+        return;
+      }
+      try {
+        var exitPromise = exitFn.call(document);
+        if (exitPromise && typeof exitPromise.catch === 'function') {
+          exitPromise.catch(function () {
+            showToast('无法退出全屏');
+          });
+        }
+      } catch (_) {
+        showToast('无法退出全屏');
+      }
+      return;
+    }
+
+    var reqFn = root && (root.requestFullscreen || root.webkitRequestFullscreen);
+    var fsEnabled = document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
+    if (typeof reqFn !== 'function' || !fsEnabled) {
+      showToast('当前浏览器不支持全屏，可添加到主屏幕');
+      return;
+    }
+    try {
+      var reqPromise = reqFn.call(root);
+      if (reqPromise && typeof reqPromise.catch === 'function') {
+        reqPromise.catch(function () {
+          showToast('无法进入全屏');
+        });
+      }
+    } catch (_) {
+      showToast('无法进入全屏');
+    }
   }
 
   function parseHash() {
@@ -76,6 +141,7 @@
 
     document.documentElement.setAttribute('data-bank', bankKey);
     document.title = (BANK_META[bankKey] && BANK_META[bankKey].title) || '刷题站';
+    syncThemeColor();
 
     tabButtons.forEach(function (btn) {
       var isActive = btn.getAttribute('data-bank-tab') === bankKey;
@@ -117,7 +183,14 @@
     currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
     Core.saveTheme(currentTheme);
     renderThemeIcon();
+    syncThemeColor();
   });
+
+  if (fsBtn) {
+    fsBtn.addEventListener('click', toggleFullscreen);
+  }
+  document.addEventListener('fullscreenchange', renderFullscreenIcon);
+  document.addEventListener('webkitfullscreenchange', renderFullscreenIcon);
 
   window.addEventListener('hashchange', function () {
     var parsed = parseHash();
@@ -130,6 +203,7 @@
   });
 
   renderThemeIcon();
+  renderFullscreenIcon();
   var init = parseHash();
   switchBank(init.bank || 'home', init.subview, { force: true });
 })();

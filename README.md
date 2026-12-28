@@ -69,7 +69,7 @@ npm run serve
 
 ## 当前状态
 
-- 当前版本：[v0.3.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.3.0)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
-- 顶栏含统一首页仪表盘（`#home`）与两科独立分页（`#maogai` / `#english`，各保留随机刷题 / 错题本 / 题库三分页）。
-- 已完成 17 项 UI/UX 印刷纸感重构（非对称纸页、去阴影/毛玻璃/框套框、`2/4/6/8px` 圆角、SVG 预测分仪表弧与比例结果环、10 列掌握度条、多选方框/单选圆圈、滑动开关与 WCAG AA 全主题对比度校验）；底层 FSRS 调度与无偏校准 Beta-Binomial 预测模型保持不变。
+- 当前版本：[v0.4.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.0)（版本树见 [CHANGELOG.md](CHANGELOG.md)）。
+- 顶栏含统一首页仪表盘（`#home`）与两科独立分页（`#maogai` / `#english`，各保留随机刷题 / 错题本 / 题库三分页），并提供全站一键全屏按钮与 `theme-color` 六态联动。
+- 已完成移动端与窄屏适配（`viewport-fit=cover` 与安全区适配、`<=680px` 底部拇指操作栏与平面 `题号` 底抽屉、掌握度条点击提示、`>=44px` 触控热区、防 iOS 自动放大 `16px` 输入框、`360px` 原生表格排版与无横向溢出）；底层 FSRS 调度、无偏校准 Beta-Binomial 预测模型与 PC 端鼠标操作保持不变。
 - 自动化测试 `18/18` 通过；已推送并部署至 GitHub Pages。

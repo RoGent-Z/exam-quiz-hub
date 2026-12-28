@@ -143,12 +143,12 @@
       var tip = (item.label || id) + '：已练 ' + item.practiced + ' / ' + item.total +
         (acc !== null ? '，正确率 ' + acc + '%' : '，未练');
       return (
-        '<div class="mastery-col" title="' + Core.escapeHtml(tip) + '">' +
+        '<button type="button" class="mastery-col" title="' + Core.escapeHtml(tip) + '">' +
           '<div class="mastery-bar-slot">' +
             (fillH > 0 ? '<div class="mastery-bar-fill ' + cls + '" style="height:' + fillH + '%"></div>' : '') +
           '</div>' +
           '<span class="mastery-tick">' + Core.escapeHtml(item.tick) + '</span>' +
-        '</div>'
+        '</button>'
       );
     }).join('');
 
@@ -393,6 +393,12 @@
   }
 
   function onClick(e) {
+    var col = e.target.closest('.mastery-col');
+    if (col) {
+      var tip = col.getAttribute('title');
+      if (tip && hostCtx && hostCtx.showToast) hostCtx.showToast(tip);
+      return;
+    }
     var go = e.target.closest('[data-go-bank]');
     if (!go || !hostCtx || !hostCtx.switchBank) return;
     hostCtx.switchBank(go.getAttribute('data-go-bank'), go.getAttribute('data-go-view') || 'home');
