@@ -12,7 +12,8 @@
 
 | 版本 | 日期 | 标签 / Release | 提交 | 主要内容 |
 | --- | --- | --- | --- | --- |
-| v0.4.3 | 2026-12-28 | [v0.4.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.3) | `main` | 修正左右与上下对称居中：`scrollbar-gutter: stable both-edges` 消除右侧单边滚动槽引起的 `~15px` 横向偏左，并微调大屏顶部留白（`clamp(32px, 6.8vh, 72px)`）使卡片在视口内更居中 |
+| v0.4.4 | 2026-12-28 | [v0.4.4](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.4) | `main` | 收紧顶栏与页内页签间距：移除 `.subnav-bar` 大屏 `clamp(32px, 6.8vh, 72px)` 留白，改为固定 `14px` 上间距、`38px` 行高与 `18px` 下间距 |
+| v0.4.3 | 2026-12-28 | [v0.4.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.3) | `7dc7d01` | 修正左右与上下对称居中：`scrollbar-gutter: stable both-edges` 消除右侧单边滚动槽引起的 `~15px` 横向偏左，并微调大屏顶部留白（`clamp(32px, 6.8vh, 72px)`）使卡片在视口内更居中 |
 | v0.4.2 | 2026-12-28 | [v0.4.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.2) | `2ce8a16` | 桌面端适度放大与视觉居中：主容器 `1160px → 1240px`、单科纸页 `940px → 1080px`，适度放大内边距、标题/数据字号、半圆得分弧与掌握度条，高视口增加光学垂直留白 |
 | v0.4.1 | 2026-12-28 | [v0.4.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.1) | `ab0f514` | 消除切页跳动与突兀二级栏：根滚动槽锁定（`scrollbar-gutter: stable`）+ 顶栏 3 列网格 + 粗细占位 + 滑动下划线；`随机刷题 / 错题本 / 题库` 去通栏白底条改为页面内居中细线页签，并加入切页轻柔入场过渡 |
 | v0.4.0 | 2026-12-28 | [v0.4.0](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.4.0) | `ff10bfb` | 移动网页端适配与整站全屏：顶栏全屏开关（兼容 `webkit` / 系统退出同步 / iOS 提示）、`viewport-fit=cover` 与动态 `theme-color`、底部固定拇指栏与扁平 `题号` 抽屉、10 列掌握度条点击提示、`>=44px` 触控区、iOS `16px` 防缩放、`360px` 统计表零滚动与 `3×2` 题型筛选 |
@@ -23,6 +24,13 @@
 | v0.0.3 | 2026-12-27 | [v0.0.3](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.3) | `dc35db5` | 移除题目卡片中的权重值（`1p`）、题库序号（`#222`）、`滚轮切题`/`右键确认`提示及权重变化标签，改为显示所属章节/分组 |
 | v0.0.2 | 2026-12-27 | [v0.0.2](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.2) | `ace6687` | 为全部静态 JS/CSS/图标添加 `?v=0.0.2` 版本参数并加入单测校验，避免 GitHub Pages `max-age=600` 浏览器缓存导致更新延迟 |
 | v0.0.1 | 2026-12-27 | [v0.0.1](https://github.com/RoGent-Z/exam-quiz-hub/releases/tag/v0.0.1) | `48bbb51`（功能基线 `5e2b5c9`） | 单站顶部双分页（毛概 1,344 / 英语词汇填空 475）、极简三分页（随机刷题 / 错题本 / 题库）、固定 50 题按比例分配（毛概 23/16/11）、`1p / 首错 6p / ×0.9 / ×1.1` 精确权重、PC 滚轮切题与左键直出/多选右键确认、分题型覆盖率/正确率/加权推测得分表 |
+
+## v0.4.4 — 2026-12-28
+
+- **收紧顶栏与页内页签间距**：
+  - 移除 `.subnav-bar` 在大屏高视口下过大的 `clamp(32px, 6.8vh, 72px)` 顶部留白，统一改为固定 `14px` 上间距、`38px` 页签行高，下方至卡片距离收至 `18px`，使两层导航紧凑自然。
+  - 首页 `#home` 大屏留白同步收敛至 `clamp(28px, 4.2vh, 48px)`；左右对称 `scrollbar-gutter: stable both-edges` 与 `1240px / 1080px` 宽幅保持不变。
+- 静态资源缓存参数同步升至 `?v=0.4.4`。
 
 ## v0.4.3 — 2026-12-28
 

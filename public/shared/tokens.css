@@ -335,7 +335,7 @@ html[data-theme="dark"] .dot-en {
 .subnav-bar {
   max-width: 1240px;
   margin: 0 auto;
-  padding: var(--space-5) max(var(--space-5), env(safe-area-inset-right, 0px)) 0 max(var(--space-5), env(safe-area-inset-left, 0px));
+  padding: 14px max(var(--space-5), env(safe-area-inset-right, 0px)) 0 max(var(--space-5), env(safe-area-inset-left, 0px));
   background: transparent;
   border: 0;
 }
@@ -345,7 +345,7 @@ html[data-theme="dark"] .dot-en {
   max-width: 100%;
   margin: 0 auto;
   padding: 0 var(--space-2);
-  height: 42px;
+  height: 38px;
   display: flex;
   align-items: stretch;
   gap: 34px;
@@ -430,7 +430,7 @@ html[data-theme="dark"] .dot-en {
 }
 
 .subnav-bar + .app-main {
-  padding-top: 22px;
+  padding-top: 18px;
 }
 
 .app-main.is-narrow {
@@ -438,12 +438,8 @@ html[data-theme="dark"] .dot-en {
 }
 
 @media (min-width: 681px) and (min-height: 820px) {
-  .subnav-bar {
-    padding-top: clamp(32px, 6.8vh, 72px);
-  }
-
   #bankMount > .app-main:first-child {
-    padding-top: clamp(32px, 6.8vh, 72px);
+    padding-top: clamp(28px, 4.2vh, 48px);
   }
 }
 
