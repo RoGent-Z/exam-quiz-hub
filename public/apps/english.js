@@ -195,7 +195,7 @@
       ['single'],
       QUIZ_SIZE,
       Math.random,
-      { now: Date.now(), currentRound: roundId, groupField: 'groupId' }
+      { now: Date.now(), currentRound: roundId, groupField: 'groupId', materialMode: 'vocab', profile: Core.loadProfile() }
     );
     ui.session = {
       mode: 'random',

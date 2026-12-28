@@ -345,3 +345,313 @@ test('wider chapter coverage narrows 3PL-Rasch uncertainty margin faster than si
   const b4 = Core.computeTypeBreakdown(pool, specs, fourCh, now);
   assert.ok(b4.total.scoreMargin < b1.total.scoreMargin, `Expected spread margin (${b4.total.scoreMargin}) < single-ch (${b1.total.scoreMargin})`);
 });
+
+test('profile helpers persist exam-quiz:profile:v1 independently, sanitize invalid values, and format en-dash codes', () => {
+  const storage = makeMemoryStorage();
+  assert.equal(Core.PROFILE_KEY, 'exam-quiz:profile:v1');
+
+  const def = Core.loadProfile(storage);
+  assert.deepEqual({ ...def }, { version: 1, ei: 0, sn: 0, tf: 0, jp: 0 });
+  assert.equal(Core.formatProfileCode(def), '默认');
+
+  const saved = Core.saveProfile({ ei: 1, sn: 0, tf: 0, jp: -1 }, storage);
+  assert.deepEqual({ ...saved }, { version: 1, ei: 1, sn: 0, tf: 0, jp: -1 });
+  assert.equal(Core.formatProfileCode(saved), 'I\u2013\u2013J');
+  assert.deepEqual({ ...Core.loadProfile(storage) }, { ...saved });
+  assert.equal(Core.formatProfileCode({ ei: 1, sn: 1, tf: -1, jp: -1 }), 'INTJ');
+  assert.equal(Core.formatProfileCode({ ei: -1, sn: -1, tf: 1, jp: 1 }), 'ESFP');
+
+  // Out-of-range or corrupt JSON safely falls back to neutral axes
+  const dirty = Core.saveProfile({ ei: 99, sn: 'bad', tf: -1, jp: 2 }, storage);
+  assert.deepEqual({ ...dirty }, { version: 1, ei: 0, sn: 0, tf: -1, jp: 0 });
+  assert.equal(Core.formatProfileCode(dirty), '\u2013\u2013T\u2013');
+  storage.setItem(Core.PROFILE_KEY, '{broken json');
+  assert.deepEqual({ ...Core.loadProfile(storage) }, { version: 1, ei: 0, sn: 0, tf: 0, jp: 0 });
+
+  // Isolated from bank namespaces
+  const mg = Core.loadStore('maogai', storage);
+  Core.recordAnswer(mg, 'mg-1', false, 1000);
+  Core.saveStore('maogai', mg, storage);
+  assert.equal(Core.loadProfile(storage).ei, 0);
+  assert.equal(storage.getItem(Core.getStorageKey('english')), null);
+});
+
+test('resolveSchedulerParams matches neutral defaults, materialMode vocab/concept, MBTI spot-checks, and clamps', () => {
+  const neutralConcept = Core.resolveSchedulerParams(null, { materialMode: 'concept' });
+  const neutralVocab = Core.resolveSchedulerParams(null, { materialMode: 'vocab' });
+  assert.equal(neutralConcept.rTarget, 0.82);
+  assert.equal(neutralConcept.interleaveStrength, 0.6);
+  assert.equal(neutralVocab.interleaveStrength, -0.25);
+
+  const intj = Core.resolveSchedulerParams({ ei: 1, sn: 1, tf: -1, jp: -1 }, { materialMode: 'concept' });
+  assert.equal(intj.rTarget, 0.76);
+  assert.equal(intj.alphaRpl, 0.47);
+  assert.equal(intj.peBoost, 0.42);
+  assert.equal(intj.noveltyGamma, 0.43);
+  assert.equal(intj.interleaveStrength, 0.7);
+  assert.equal(intj.typeMix, 0.25);
+  assert.equal(intj.warmupSlots, 2);
+  assert.equal(intj.minHardGap, 1);
+  assert.equal(intj.cooldown1, 0.55);
+  assert.equal(intj.endStrong, false);
+
+  const esfp = Core.resolveSchedulerParams({ ei: -1, sn: -1, tf: 1, jp: 1 }, { materialMode: 'concept' });
+  assert.equal(esfp.rTarget, 0.88);
+  assert.equal(esfp.alphaRpl, 0.27);
+  assert.equal(esfp.peBoost, 0.38);
+  assert.equal(esfp.noveltyGamma, 0.33);
+  assert.equal(esfp.interleaveStrength, 0.4);
+  assert.equal(esfp.typeMix, 0.8);
+  assert.equal(esfp.warmupSlots, 4);
+  assert.equal(esfp.minHardGap, 3);
+  assert.equal(esfp.endStrong, true);
+
+  assert.equal(Core.resolveSchedulerParams({ sn: -1 }, { materialMode: 'vocab' }).interleaveStrength, -0.7);
+  assert.equal(Core.resolveSchedulerParams({ sn: 1 }, { materialMode: 'vocab' }).interleaveStrength, 0.1);
+
+  // All 81 axis combinations stay within documented safe clamps
+  const vals = [-1, 0, 1];
+  for (const mode of ['concept', 'vocab']) {
+    for (const ei of vals) {
+      for (const sn of vals) {
+        for (const tf of vals) {
+          for (const jp of vals) {
+            const p = Core.resolveSchedulerParams({ ei, sn, tf, jp }, { materialMode: mode });
+            assert.ok(p.rTarget >= 0.75 && p.rTarget <= 0.88);
+            assert.ok(p.alphaRpl >= 0.20 && p.alphaRpl <= 0.55);
+            assert.ok(p.peBoost >= 0.15 && p.peBoost <= 0.50);
+            assert.ok(p.noveltyGamma >= 0.10 && p.noveltyGamma <= 0.50);
+            assert.ok(p.divPenalty >= 0.12 && p.divPenalty <= 0.45);
+            assert.ok(p.cooldown1 >= 0.50 && p.cooldown1 <= 0.65);
+            assert.ok(p.interleaveStrength >= -0.80 && p.interleaveStrength <= 1.00);
+            assert.ok(p.typeMix >= 0.15 && p.typeMix <= 0.90);
+            assert.ok(p.warmupSlots >= 0 && p.warmupSlots <= 4);
+            assert.ok(p.minHardGap >= 1 && p.minHardGap <= 3);
+            assert.ok(p.jitter >= 0.10 && p.jitter <= 0.30);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('due-gated RPL kernel peaks near target retention, captures lapse/PE, and keeps legacy stores safe', () => {
+  const now = 1_700_000_000_000;
+  const daysForR = (stabilityDays, targetR) => stabilityDays * ((Math.pow(targetR, -2) - 1) / (19 / 81));
+  const mk = (R) => ({
+    practiceCount: 2, correctCount: 2, wrongCount: 0, consecutiveCorrect: 2,
+    difficulty: 0.5, stabilityDays: 10, weight: 1,
+    lastAnsweredAt: now - daysForR(10, R) * 86400000, lastRoundId: 1, lastResult: 'correct',
+  });
+
+  const wFresh = Core.computeDrawWeight(mk(1.0), { now, currentRound: 5 });
+  const wTarget = Core.computeDrawWeight(mk(0.82), { now, currentRound: 5 });
+  const wLow = Core.computeDrawWeight(mk(0.20), { now, currentRound: 5 });
+  assert.ok(Math.abs(wFresh - 1.0) < 1e-3, `Expected ~1.0 at R=1.0, got ${wFresh}`);
+  assert.ok(Math.abs(wTarget - 1.4238) < 1e-2, `Expected ~1.424 at R=0.82, got ${wTarget}`);
+  assert.ok(wTarget > wLow && wLow > wFresh, `Expected RPL peak: target=${wTarget}, low=${wLow}, fresh=${wFresh}`);
+
+  // Unpracticed item stays exact 1p without noveltyBoost
+  assert.equal(Core.computeDrawWeight(null, { now, currentRound: 5 }), 1);
+
+  // Prediction error & lapseCount transitions
+  const store = Core.createEmptyStore('maogai');
+  store.roundCount = 1;
+  const firstWrong = Core.recordAnswer(store, 'w1', false, now);
+  assert.equal(firstWrong.lapseCount, 0);
+  assert.ok(Math.abs(firstWrong.lastPE - (-0.5)) < 1e-4);
+  const secondWrong = Core.recordAnswer(store, 'w1', false, now + 1000);
+  assert.equal(secondWrong.lapseCount, 0); // wrong->wrong is not a new lapse
+
+  Core.recordAnswer(store, 's1', true, now);
+  Core.recordAnswer(store, 's1', true, now + 1000);
+  const lapse = Core.recordAnswer(store, 's1', false, now + 2000);
+  assert.equal(lapse.lapseCount, 1);
+  assert.ok(lapse.lastPE < -0.8, `Expected large negative PE on surprise lapse, got ${lapse.lastPE}`);
+  const afterRecover = Core.recordAnswer(store, 's1', true, now + 3000);
+  assert.equal(afterRecover.lapseCount, 1); // preserved after recovery
+
+  // M_PE applies post-cooldown (gap >= 2), not during cooldown (gap <= 1)
+  const peCool = Core.computeDrawWeight(
+    { practiceCount: 2, correctCount: 1, wrongCount: 1, weight: 2, lastResult: 'wrong', lastPE: -0.9, lastRoundId: 4, lastAnsweredAt: now },
+    { now, currentRound: 5 }
+  );
+  const pePost = Core.computeDrawWeight(
+    { practiceCount: 2, correctCount: 1, wrongCount: 1, weight: 2, lastResult: 'wrong', lastPE: -0.9, lastRoundId: 2, lastAnsweredAt: now },
+    { now, currentRound: 5 }
+  );
+  const routinePost = Core.computeDrawWeight(
+    { practiceCount: 2, correctCount: 1, wrongCount: 1, weight: 2, lastResult: 'wrong', lastPE: -0.1, lastRoundId: 2, lastAnsweredAt: now },
+    { now, currentRound: 5 }
+  );
+  assert.ok(peCool < 2 && pePost > routinePost && routinePost > 2);
+
+  // Legacy record missing lastPE & lapseCount never produces NaN
+  const legacyW = Core.computeDrawWeight(
+    { practiceCount: 4, correctCount: 3, wrongCount: 1, weight: 3, lastResult: 'wrong', lastAnsweredAt: now - 86400000 },
+    { now, currentRound: 5 }
+  );
+  assert.ok(Number.isFinite(legacyW) && legacyW > 3 && legacyW <= 6);
+});
+
+test('pickWeightedQuestions applies adaptive novelty anti-starvation and sub-cap 6p tie-break', () => {
+  const now = 1_700_000_000_000;
+  let seed = 1337;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  // 10 unseen vs 10 maxed 6p items: novelty gate boosts unseen above pure 1:6 (~14.3%) expectation
+  const novPool = [];
+  const novStats = {};
+  for (let i = 0; i < 10; i++) novPool.push({ id: `u-${i}`, type: 'single' });
+  for (let i = 0; i < 10; i++) {
+    novPool.push({ id: `h-${i}`, type: 'single' });
+    novStats[`h-${i}`] = {
+      practiceCount: 2, correctCount: 0, wrongCount: 2, consecutiveCorrect: 0,
+      weight: 6, wrongBoostUsed: true, difficulty: 0.7, stabilityDays: 0.5,
+      lastPE: -0.1, lastAnsweredAt: now, lastRoundId: 1, lastResult: 'wrong',
+    };
+  }
+  let baseUnseen = 0;
+  let schedUnseen = 0;
+  for (let t = 0; t < 400; t++) {
+    baseUnseen += Core.pickWeightedQuestions(novPool, novStats, 1, rng).filter((q) => q.id.startsWith('u-')).length;
+    schedUnseen += Core.pickWeightedQuestions(novPool, novStats, 1, rng, { now, currentRound: 5, profile: { sn: 1 } }).filter((q) => q.id.startsWith('u-')).length;
+  }
+  assert.ok(schedUnseen > baseUnseen, `Expected novelty-gated unseen hits (${schedUnseen}) > base (${baseUnseen})`);
+
+  // Sub-cap 6p tie-break: surprising due lapse outranks routine 6p wrong while computeDrawWeight stays <= 6
+  const tiePool = [{ id: 'surprise', type: 'single' }, { id: 'routine', type: 'single' }];
+  const tieStats = {
+    surprise: {
+      practiceCount: 5, correctCount: 4, wrongCount: 1, weight: 6, wrongBoostUsed: true,
+      difficulty: 0.5, stabilityDays: 5, lastPE: -0.9, lastAnsweredAt: now - 5 * 86400000,
+      lastRoundId: 1, lastResult: 'wrong',
+    },
+    routine: {
+      practiceCount: 5, correctCount: 0, wrongCount: 5, weight: 6, wrongBoostUsed: true,
+      difficulty: 0.9, stabilityDays: 0.5, lastPE: -0.05, lastAnsweredAt: now,
+      lastRoundId: 1, lastResult: 'wrong',
+    },
+  };
+  assert.equal(Core.computeQuestionWeight(tieStats.surprise), 6);
+  assert.equal(Core.computeQuestionWeight(tieStats.routine), 6);
+  assert.equal(Core.computeDrawWeight(tieStats.surprise, { now, currentRound: 5 }), 6);
+  assert.equal(Core.computeDrawWeight(tieStats.routine, { now, currentRound: 5 }), 6);
+
+  let surpriseWins = 0;
+  for (let t = 0; t < 1200; t++) {
+    if (Core.pickWeightedQuestions(tiePool, tieStats, 1, rng, { now, currentRound: 5 })[0].id === 'surprise') {
+      surpriseWins += 1;
+    }
+  }
+  // Exact analytical tie-break ratio is ~1.154:1.005 (~53.4%), so expect comfortably >600/1200
+  assert.ok(surpriseWins > 600, `Expected surprise due lapse to outrank routine (>600/1200), got ${surpriseWins}`);
+});
+
+test('sequenceQuizItems is order-only and enforces warmup, concept interleaving, vocab mini-blocking, and hard spacing', () => {
+  const now = 1_700_000_000_000;
+  const makeRng = (s0) => {
+    let seed = s0 >>> 0;
+    return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  };
+
+  // Full Maogai-shaped pool: exact 23/16/11 preserved and types mixed when opts passed
+  const mgPool = [];
+  const mgStats = {};
+  for (let i = 0; i < 586; i++) mgPool.push({ id: `s-${i}`, type: 'single', chapterId: `ch${(i % 8) + 1}` });
+  for (let i = 0; i < 399; i++) mgPool.push({ id: `m-${i}`, type: 'multi', chapterId: `ch${(i % 8) + 1}` });
+  for (let i = 0; i < 293; i++) mgPool.push({ id: `j-${i}`, type: 'judge', chapterId: `ch${(i % 8) + 1}` });
+
+  const builtLegacy = Core.buildProportionalQuiz(mgPool, mgStats, ['single', 'multi', 'judge'], 50, makeRng(7));
+  const builtV5 = Core.buildProportionalQuiz(mgPool, mgStats, ['single', 'multi', 'judge'], 50, makeRng(7), {
+    now, currentRound: 1, groupField: 'chapterId', materialMode: 'concept',
+  });
+  assert.equal(builtLegacy.items.length, 50);
+  assert.equal(builtV5.items.length, 50);
+  assert.equal(new Set(builtV5.items.map((q) => q.id)).size, 50);
+  assert.equal(builtV5.items.filter((q) => q.type === 'single').length, 23);
+  assert.equal(builtV5.items.filter((q) => q.type === 'multi').length, 16);
+  assert.equal(builtV5.items.filter((q) => q.type === 'judge').length, 11);
+
+  const countTypeRuns = (arr) => arr.reduce((acc, q, idx) => acc + (idx === 0 || q.type !== arr[idx - 1].type ? 1 : 0), 0);
+  assert.equal(countTypeRuns(builtLegacy.items), 3);
+  assert.ok(countTypeRuns(builtV5.items) > 15, `Expected mixed type runs, got ${countTypeRuns(builtV5.items)}`);
+
+  // Vocab + S produces higher same-group adjacency (mini-blocks) than Vocab + N
+  const enItems = [];
+  for (let g = 0; g < 6; g++) {
+    for (let k = 0; k < 5; k++) enItems.push({ id: `v-${g}-${k}`, type: 'single', groupId: `u${g}` });
+  }
+  const adjSameGroup = (arr) => arr.slice(1).filter((q, idx) => q.groupId === arr[idx].groupId).length;
+  const seqS = Core.sequenceQuizItems(enItems, {}, { groupField: 'groupId', materialMode: 'vocab', profile: { sn: -1 }, rng: makeRng(11) });
+  const seqN = Core.sequenceQuizItems(enItems, {}, { groupField: 'groupId', materialMode: 'vocab', profile: { sn: 1 }, rng: makeRng(11) });
+  assert.equal(seqS.length, enItems.length);
+  assert.equal(new Set(seqS.map((q) => q.id)).size, enItems.length);
+  assert.ok(adjSameGroup(seqS) > adjSameGroup(seqN), `Expected vocab+S adjacency (${adjSameGroup(seqS)}) > vocab+N (${adjSameGroup(seqN)})`);
+
+  // Warmup / endStrong / hard spacing under F vs T on identical realistic 24-item pool
+  const mixItems = [];
+  const mixStats = {};
+  for (let i = 0; i < 24; i++) {
+    const id = `q-${i}`;
+    mixItems.push({ id, type: 'single', chapterId: `ch${(i % 6) + 1}` });
+    if (i < 10) {
+      mixStats[id] = {
+        practiceCount: 4, correctCount: 4, wrongCount: 0, consecutiveCorrect: 4,
+        ewmaAcc: 0.98, difficulty: 0.3, stabilityDays: 20, weight: 0.65,
+        lastAnsweredAt: now - 86400000, lastResult: 'correct',
+      };
+    } else if (i < 18) {
+      mixStats[id] = {
+        practiceCount: 4, correctCount: 0, wrongCount: 4, consecutiveCorrect: 0,
+        ewmaAcc: 0.05, difficulty: 0.9, stabilityDays: 0.5, weight: 6,
+        lastAnsweredAt: now - 86400000, lastResult: 'wrong',
+      };
+    }
+  }
+  const seqF = Core.sequenceQuizItems(mixItems, mixStats, { now, groupField: 'chapterId', profile: { tf: 1 }, rng: makeRng(23) });
+  const seqT = Core.sequenceQuizItems(mixItems, mixStats, { now, groupField: 'chapterId', profile: { tf: -1 }, rng: makeRng(23) });
+  const isEasy = (q) => Number(q.id.split('-')[1]) < 10;
+  const isHard = (q) => { const n = Number(q.id.split('-')[1]); return n >= 10 && n < 18; };
+  assert.ok(isEasy(seqF[0]) && isEasy(seqF[1]), 'F profile should warm up with easy items');
+  assert.ok(isEasy(seqF[seqF.length - 1]), 'F profile should finish strong with an easy item');
+  const maxHardStreak = (arr) => {
+    let cur = 0; let best = 0;
+    for (const q of arr) { if (isHard(q)) { cur++; if (cur > best) best = cur; } else cur = 0; }
+    return best;
+  };
+  assert.ok(maxHardStreak(seqF) <= maxHardStreak(seqT), `Expected F hard streak (${maxHardStreak(seqF)}) <= T (${maxHardStreak(seqT)})`);
+
+  // No tail cliff on a full 50-item round (20 hard, 15 unseen, 15 easy)
+  const cliffItems = [];
+  const cliffStats = {};
+  for (let i = 0; i < 50; i++) {
+    const id = `c-${i}`;
+    cliffItems.push({ id, type: i < 23 ? 'single' : (i < 39 ? 'multi' : 'judge'), chapterId: `ch${(i % 8) + 1}` });
+    if (i < 15) {
+      cliffStats[id] = {
+        practiceCount: 4, correctCount: 4, wrongCount: 0, consecutiveCorrect: 4,
+        ewmaAcc: 0.96, difficulty: 0.3, stabilityDays: 18, weight: 0.65,
+        lastAnsweredAt: now - 86400000, lastResult: 'correct',
+      };
+    } else if (i < 35) {
+      cliffStats[id] = {
+        practiceCount: 3, correctCount: 0, wrongCount: 3, consecutiveCorrect: 0,
+        ewmaAcc: 0.05, difficulty: 0.88, stabilityDays: 0.5, weight: 6,
+        lastAnsweredAt: now - 86400000, lastResult: 'wrong',
+      };
+    }
+  }
+  const cliffIsHard = (q) => { const n = Number(q.id.split('-')[1]); return n >= 15 && n < 35; };
+  const cliffIsEasy = (q) => Number(q.id.split('-')[1]) < 15;
+  const cliffMaxStreak = (arr) => {
+    let cur = 0; let best = 0;
+    for (const q of arr) { if (cliffIsHard(q)) { cur++; if (cur > best) best = cur; } else cur = 0; }
+    return best;
+  };
+  const seqCliffF = Core.sequenceQuizItems(cliffItems, cliffStats, { now, groupField: 'chapterId', profile: { ei: -1, sn: -1, tf: 1, jp: 1 }, rng: makeRng(31) });
+  const seqCliffN = Core.sequenceQuizItems(cliffItems, cliffStats, { now, groupField: 'chapterId', profile: {}, rng: makeRng(31) });
+  assert.ok(cliffIsEasy(seqCliffF[0]) && cliffIsEasy(seqCliffF[49]) && cliffIsEasy(seqCliffF[48]), 'ESFP should warm up and finish strong with easy items');
+  assert.ok(cliffMaxStreak(seqCliffF) <= 3, `Expected ESFP max hard streak <= 3, got ${cliffMaxStreak(seqCliffF)}`);
+  assert.ok(cliffMaxStreak(seqCliffN) <= 3, `Expected neutral max hard streak <= 3, got ${cliffMaxStreak(seqCliffN)}`);
+});

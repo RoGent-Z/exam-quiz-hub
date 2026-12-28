@@ -226,7 +226,7 @@
       OBJECTIVE_TYPES,
       QUIZ_SIZE,
       Math.random,
-      { now: Date.now(), currentRound: roundId, groupField: 'chapterId' }
+      { now: Date.now(), currentRound: roundId, groupField: 'chapterId', materialMode: 'concept', profile: Core.loadProfile() }
     );
     ui.session = {
       mode: 'random',

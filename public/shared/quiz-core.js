@@ -4,6 +4,7 @@
 
   var STORAGE_PREFIX = 'exam-quiz:';
   var THEME_KEY = 'exam-quiz:theme:v1';
+  var PROFILE_KEY = 'exam-quiz:profile:v1';
   var BASE_WEIGHT = 1; // p
   var MAX_WEIGHT = 6;  // 6p
   var CORRECT_FACTOR = 0.9;
@@ -15,6 +16,7 @@
   var COOLDOWN_ROUND_1 = 0.6;
   var COOLDOWN_ROUND_2 = 0.85;
   var DIVERSITY_PENALTY = 0.25;
+  var RPL_SIGMA = 0.22;
   var MAX_DAILY_DAYS = 30;
 
   function clamp(val, min, max) {
@@ -197,6 +199,147 @@
     return next;
   }
 
+  function normalizeAxisVal(val) {
+    var num = Number(val);
+    if (num === -1) return -1;
+    if (num === 1) return 1;
+    return 0;
+  }
+
+  function createDefaultProfile() {
+    return { version: 1, ei: 0, sn: 0, tf: 0, jp: 0 };
+  }
+
+  function normalizeProfile(raw) {
+    if (!raw || typeof raw !== 'object') return createDefaultProfile();
+    return {
+      version: 1,
+      ei: normalizeAxisVal(raw.ei),
+      sn: normalizeAxisVal(raw.sn),
+      tf: normalizeAxisVal(raw.tf),
+      jp: normalizeAxisVal(raw.jp),
+    };
+  }
+
+  function loadProfile(storage) {
+    var st = safeStorage(storage);
+    if (!st) return createDefaultProfile();
+    try {
+      var raw = st.getItem(PROFILE_KEY);
+      if (!raw) return createDefaultProfile();
+      return normalizeProfile(JSON.parse(raw));
+    } catch (_) {
+      return createDefaultProfile();
+    }
+  }
+
+  function saveProfile(profile, storage) {
+    var st = safeStorage(storage);
+    var next = normalizeProfile(profile);
+    if (st) {
+      try {
+        st.setItem(PROFILE_KEY, JSON.stringify(next));
+      } catch (_) {}
+    }
+    return next;
+  }
+
+  function formatProfileCode(profile) {
+    var p = normalizeProfile(profile);
+    if (p.ei === 0 && p.sn === 0 && p.tf === 0 && p.jp === 0) return '默认';
+    var c1 = p.ei === -1 ? 'E' : (p.ei === 1 ? 'I' : '\u2013');
+    var c2 = p.sn === -1 ? 'S' : (p.sn === 1 ? 'N' : '\u2013');
+    var c3 = p.tf === -1 ? 'T' : (p.tf === 1 ? 'F' : '\u2013');
+    var c4 = p.jp === -1 ? 'J' : (p.jp === 1 ? 'P' : '\u2013');
+    return c1 + c2 + c3 + c4;
+  }
+
+  /**
+   * Maps independent MBTI preference axes ({ei, sn, tf, jp} in {-1, 0, +1})
+   * onto bounded scheduling/sequencing parameters. Never touches stored weights,
+   * memory dynamics (D/S/FSRS), type ratios, or Beta-Binomial score prediction.
+   */
+  function resolveSchedulerParams(profile, opts) {
+    var p = normalizeProfile(profile);
+    var materialMode = opts && opts.materialMode === 'vocab' ? 'vocab' : 'concept';
+
+    var rTarget = 0.82;
+    var alphaRpl = 0.35;
+    var peBoost = 0.30;
+    var noveltyGamma = 0.25;
+    var divPenalty = DIVERSITY_PENALTY;
+    var cooldown1 = COOLDOWN_ROUND_1;
+    var interleaveStrength = materialMode === 'vocab' ? -0.25 : 0.60;
+    var typeMix = 0.50;
+    var warmupSlots = 2;
+    var minHardGap = 2;
+    var jitter = 0.15;
+    var endStrong = false;
+
+    if (p.ei === -1) {
+      typeMix += 0.30;
+      interleaveStrength += 0.25;
+      divPenalty += 0.08;
+      noveltyGamma += 0.06;
+    } else if (p.ei === 1) {
+      typeMix -= 0.25;
+      interleaveStrength -= 0.25;
+      divPenalty -= 0.06;
+      warmupSlots += 1;
+    }
+
+    if (p.sn === -1) {
+      noveltyGamma -= 0.10;
+      interleaveStrength -= 0.45;
+      rTarget += 0.03;
+      peBoost += 0.08;
+    } else if (p.sn === 1) {
+      noveltyGamma += 0.18;
+      interleaveStrength += 0.35;
+      rTarget -= 0.04;
+    }
+
+    if (p.tf === -1) {
+      warmupSlots -= 2;
+      peBoost += 0.12;
+      rTarget -= 0.02;
+      minHardGap -= 1;
+      endStrong = false;
+    } else if (p.tf === 1) {
+      warmupSlots += 2;
+      rTarget += 0.03;
+      minHardGap += 1;
+      endStrong = true;
+    }
+
+    if (p.jp === -1) {
+      alphaRpl += 0.12;
+      divPenalty += 0.10;
+      warmupSlots += 1;
+      cooldown1 -= 0.05;
+    } else if (p.jp === 1) {
+      noveltyGamma += 0.12;
+      alphaRpl -= 0.08;
+      jitter += 0.12;
+    }
+
+    return {
+      materialMode: materialMode,
+      rTarget: roundTo(clamp(rTarget, 0.75, 0.88), 4),
+      alphaRpl: roundTo(clamp(alphaRpl, 0.20, 0.55), 4),
+      peBoost: roundTo(clamp(peBoost, 0.15, 0.50), 4),
+      noveltyGamma: roundTo(clamp(noveltyGamma, 0.10, 0.50), 4),
+      divPenalty: roundTo(clamp(divPenalty, 0.12, 0.45), 4),
+      cooldown1: roundTo(clamp(cooldown1, 0.50, 0.65), 4),
+      interleaveStrength: roundTo(clamp(interleaveStrength, -0.80, 1.00), 4),
+      typeMix: roundTo(clamp(typeMix, 0.15, 0.90), 4),
+      warmupSlots: Math.round(clamp(warmupSlots, 0, 4)),
+      minHardGap: Math.round(clamp(minHardGap, 1, 3)),
+      jitter: roundTo(clamp(jitter, 0.10, 0.30), 4),
+      endStrong: endStrong,
+    };
+  }
+
   function normalizeAnswerLetters(value) {
     var str = Array.isArray(value) ? value.join('') : String(value == null ? '' : value);
     var letters = str.toUpperCase().replace(/[^A-Z]/g, '').split('');
@@ -292,36 +435,62 @@
     return 0.55 * ewma + 0.45 * emp;
   }
 
+  function computeSchedulingFactors(stat, opts, params) {
+    var base = computeQuestionWeight(stat);
+    if (!stat || !stat.practiceCount) {
+      return { base: base, mSpace: 1, mPE: 1, mCool: 1 };
+    }
+    var p = params || resolveSchedulerParams(opts && opts.profile, opts);
+    var mSpace = 1;
+    var mPE = 1;
+    var mCool = 1;
+
+    if (opts && typeof opts.now === 'number' && opts.now > 0) {
+      var retention = estimateRetention(stat, opts.now);
+      var difficulty = getItemDifficulty(stat);
+      var gDue = clamp((0.96 - retention) / 0.10, 0, 1);
+      var diffR = retention - p.rTarget;
+      var kRpl = Math.exp(-(diffR * diffR) / (2 * RPL_SIGMA * RPL_SIGMA));
+      mSpace = 1 + (0.35 + 0.12 * difficulty) * (1 - retention) + p.alphaRpl * gDue * kRpl;
+    }
+
+    var hasGap = opts && typeof opts.currentRound === 'number' && opts.currentRound > 0 && typeof stat.lastRoundId === 'number';
+    var gap = hasGap ? (opts.currentRound - stat.lastRoundId) : Infinity;
+    if (gap <= 1) mCool = p.cooldown1;
+    else if (gap === 2) mCool = COOLDOWN_ROUND_2;
+
+    if (stat.lastResult === 'wrong' && gap >= 2) {
+      var pe = (typeof stat.lastPE === 'number' && isFinite(stat.lastPE))
+        ? stat.lastPE
+        : (-0.35 * ((stat.correctCount || 0) / Math.max(1, stat.practiceCount || 1)));
+      mPE = 1 + p.peBoost * Math.max(0, -pe);
+    }
+
+    return { base: base, mSpace: mSpace, mPE: mPE, mCool: mCool };
+  }
+
   /**
    * Effective scheduling weight at draw time:
    * preserves exact baseWeight (1p / 6p / 0.9x / 1.1x cap 6p) while applying:
-   * - FSRS spacing revisit boost (1.0x..1.55x) scaled by retention loss and item difficulty
-   * - 2-round graduated cooldown (0.60x last round, 0.85x two rounds ago)
+   * - FSRS forgetting floor + due-gated RPL challenge-window Gaussian kernel
+   * - Prediction-error re-check boost after cooldown (gap >= 2)
+   * - 2-round graduated cooldown (cooldown1 last round, 0.85x two rounds ago)
    * - optional chapter weakness multiplier (opts.weakBoost in [0.85, 1.30])
+   * - optional anti-starvation novelty multiplier (opts.noveltyBoost in [0.90, 1.45])
    * Always bounded to MAX_WEIGHT (6p).
    */
   function computeDrawWeight(stat, opts) {
     var base = computeQuestionWeight(stat);
-    var effective = base;
     if (!opts) return base;
 
-    if (stat && stat.practiceCount) {
-      if (typeof opts.now === 'number' && opts.now > 0) {
-        var retention = estimateRetention(stat, opts.now);
-        var difficulty = getItemDifficulty(stat);
-        var spacingBoost = 1 + (0.45 + 0.15 * difficulty) * (1 - retention);
-        effective *= spacingBoost;
-      }
-
-      if (typeof opts.currentRound === 'number' && opts.currentRound > 0 && typeof stat.lastRoundId === 'number') {
-        var gap = opts.currentRound - stat.lastRoundId;
-        if (gap <= 1) effective *= COOLDOWN_ROUND_1;
-        else if (gap === 2) effective *= COOLDOWN_ROUND_2;
-      }
-    }
+    var factors = computeSchedulingFactors(stat, opts, opts.params);
+    var effective = factors.base * factors.mSpace * factors.mPE * factors.mCool;
 
     if (typeof opts.weakBoost === 'number' && isFinite(opts.weakBoost)) {
       effective *= clamp(opts.weakBoost, 0.85, 1.3);
+    }
+    if (typeof opts.noveltyBoost === 'number' && isFinite(opts.noveltyBoost)) {
+      effective *= clamp(opts.noveltyBoost, 0.90, 1.45);
     }
 
     return roundWeight(Math.min(MAX_WEIGHT, Math.max(1e-6, effective)));
@@ -356,6 +525,20 @@
     var prevStreak = prev && typeof prev.consecutiveCorrect === 'number' ? prev.consecutiveCorrect : 0;
     var nextStreak = isCorrect ? prevStreak + 1 : 0;
 
+    // Signed prediction error & lapse count captured against pre-update state
+    var priorR = prev && prev.practiceCount ? estimateRetention(prev, ts) : 1;
+    var prevObs = prev && prev.practiceCount ? getObservedMastery(prev) : null;
+    var pHat = (!prev || !prev.practiceCount)
+      ? 0.50
+      : clamp(priorR * (prevObs == null ? 0.5 : prevObs), 0.05, 0.98);
+    var lastPE = roundTo(y - pHat, 4);
+    var prevLapses = prev && typeof prev.lapseCount === 'number' && isFinite(prev.lapseCount)
+      ? Math.max(0, Math.floor(prev.lapseCount))
+      : 0;
+    var nextLapses = (!isCorrect && prev && prev.practiceCount >= 1 && prev.lastResult === 'correct')
+      ? prevLapses + 1
+      : prevLapses;
+
     // FSRS-inspired dynamic difficulty & memory stability update
     var prevDiff = getItemDifficulty(prev);
     var nextDiff = isCorrect
@@ -363,7 +546,6 @@
       : clamp(prevDiff + 0.14 * (1 - prevDiff) + 0.04, 0.25, 1.0);
 
     var prevStab = getItemStability(prev);
-    var priorR = prev && prev.practiceCount ? estimateRetention(prev, ts) : 1;
     var nextStab;
     if (!prev || !prev.practiceCount) {
       nextStab = isCorrect ? 1.5 : 0.45;
@@ -379,6 +561,8 @@
       correctCount: (prev && prev.correctCount ? prev.correctCount : 0) + (isCorrect ? 1 : 0),
       wrongCount: (prev && prev.wrongCount ? prev.wrongCount : 0) + (isCorrect ? 0 : 1),
       consecutiveCorrect: nextStreak,
+      lapseCount: nextLapses,
+      lastPE: lastPE,
       ewmaAcc: roundTo(nextEwma, 4),
       difficulty: roundTo(nextDiff, 4),
       stabilityDays: roundTo(nextStab, 3),
@@ -450,25 +634,53 @@
     var groupField = opts && opts.groupField ? opts.groupField : null;
     var groupPicked = Object.create(null);
     var weakBoosts = groupField ? computeGroupWeakBoosts(pool, statMap, groupField) : null;
+    var params = opts ? (opts.params || resolveSchedulerParams(opts.profile, opts)) : null;
+
+    var noveltyMult = 1;
+    if (opts && pool.length > 0) {
+      var highCount = 0;
+      var unseenCount = 0;
+      for (var p = 0; p < pool.length; p++) {
+        var ps = statMap[pool[p].id];
+        if (!ps || !ps.practiceCount) unseenCount += 1;
+        else if (computeQuestionWeight(ps) >= 4) highCount += 1;
+      }
+      var highWeightRatio = highCount / pool.length;
+      var unseenRatio = unseenCount / pool.length;
+      noveltyMult = clamp(1 + params.noveltyGamma * (0.5 * highWeightRatio + 0.5 * unseenRatio), 0.90, 1.45);
+    }
 
     while (picked.length < limit && candidates.length > 0) {
       var totalWeight = 0;
       var weights = new Array(candidates.length);
       for (var i = 0; i < candidates.length; i++) {
         var item = candidates[i];
-        var itemOpts = opts
-          ? {
-              now: opts.now,
-              currentRound: opts.currentRound,
-              weakBoost: weakBoosts && item[groupField] ? weakBoosts[item[groupField]] : 1,
-            }
-          : null;
-        var w = computeDrawWeight(statMap[item.id], itemOpts);
-        if (groupField && item[groupField]) {
-          var seenInRound = groupPicked[item[groupField]] || 0;
-          if (seenInRound > 0) {
-            w *= 1 / (1 + DIVERSITY_PENALTY * seenInRound);
+        var st = statMap[item.id];
+        var w;
+        if (opts) {
+          var isUnseen = !st || !st.practiceCount;
+          var itemWeak = weakBoosts && item[groupField] ? weakBoosts[item[groupField]] : 1;
+          var factors = computeSchedulingFactors(st, opts, params);
+          var effective = factors.base * factors.mSpace * factors.mPE * factors.mCool;
+          if (typeof itemWeak === 'number' && isFinite(itemWeak)) {
+            effective *= clamp(itemWeak, 0.85, 1.3);
           }
+          if (isUnseen) {
+            effective *= clamp(noveltyMult, 0.90, 1.45);
+          }
+          w = roundWeight(Math.min(MAX_WEIGHT, Math.max(1e-6, effective)));
+          // Sub-cap 6p tie-break only inside sampling lottery (computeDrawWeight stays <= 6p)
+          if (factors.base >= 5.99) {
+            w *= 1 + 0.25 * (factors.mSpace - 1) + 0.35 * (factors.mPE - 1);
+          }
+          if (groupField && item[groupField]) {
+            var seenInRound = groupPicked[item[groupField]] || 0;
+            if (seenInRound > 0) {
+              w *= 1 / (1 + params.divPenalty * seenInRound);
+            }
+          }
+        } else {
+          w = computeQuestionWeight(st);
         }
         weights[i] = w;
         totalWeight += w;
@@ -490,6 +702,163 @@
       candidates.splice(chosenIdx, 1);
     }
     return picked;
+  }
+
+  /**
+   * Stage 2 within-round ordering (order-only; never changes drawn set or type counts).
+   * Applies warmup/endStrong readiness targets, material-moderated interleaving vs
+   * mini-blocking, multi-type mixing, and hard-item spacing.
+   */
+  function sequenceQuizItems(items, stats, opts) {
+    if (!Array.isArray(items) || items.length <= 1) {
+      return Array.isArray(items) ? items.slice() : [];
+    }
+    var rand = opts && typeof opts.rng === 'function' ? opts.rng : Math.random;
+    var params = opts && opts.params ? opts.params : resolveSchedulerParams(opts && opts.profile, opts);
+    var statMap = stats || {};
+    var now = opts && typeof opts.now === 'number' && opts.now > 0 ? opts.now : 0;
+    var groupField = opts && opts.groupField ? opts.groupField : null;
+    var n = items.length;
+
+    var typeSet = Object.create(null);
+    var typeCount = 0;
+    var remaining = new Array(n);
+    for (var i = 0; i < n; i++) {
+      var item = items[i];
+      var st = statMap[item.id];
+      var practiced = Boolean(st && st.practiceCount > 0);
+      var base = computeQuestionWeight(st);
+      var retention = practiced ? (now > 0 ? estimateRetention(st, now) : 1) : 0;
+      var obs = practiced ? getObservedMastery(st) : 0;
+      var diff = getItemDifficulty(st);
+      var ease = practiced ? (0.55 * retention + 0.45 * (obs == null ? 0.5 : obs)) : 0.50;
+      var isHard = practiced && (base >= 4 || st.lastResult === 'wrong' || diff >= 0.72);
+      var group = groupField ? (item[groupField] || null) : (item.chapterId || item.groupId || null);
+      var type = item.type || '';
+      if (type && !typeSet[type]) {
+        typeSet[type] = true;
+        typeCount += 1;
+      }
+      remaining[i] = { item: item, ease: ease, isHard: isHard, group: group, type: type };
+    }
+    var hasMultiTypes = typeCount > 1;
+    var ordered = new Array(n);
+    var orderedMeta = new Array(n);
+
+    var warmupCount = Math.min(params.warmupSlots, Math.max(0, n - 1));
+    var tailCount = (params.endStrong && n >= warmupCount + 4) ? 2 : 0;
+    var reservedTail = [];
+
+    // Helper: pick highest-scoring candidate from a list given current slot context
+    function pickBest(poolList, slotIdx, eTarget, hardDeficit) {
+      var bestIdx = 0;
+      var bestScore = -Infinity;
+      for (var c = 0; c < poolList.length; c++) {
+        var meta = poolList[c];
+        var score = -0.8 * Math.abs(meta.ease - eTarget);
+
+        if (meta.group && slotIdx > 0) {
+          var s = params.interleaveStrength;
+          if (s > 0) {
+            if (orderedMeta[slotIdx - 1].group === meta.group) score -= 2.0 * s;
+            if (slotIdx >= 2 && orderedMeta[slotIdx - 2].group === meta.group) score -= 0.9 * s;
+            if (slotIdx >= 3 && orderedMeta[slotIdx - 3].group === meta.group) score -= 0.3 * s;
+          } else if (s < 0) {
+            var b = -s;
+            var miniBlockMax = s <= -0.55 ? 3 : 2;
+            var gRun = 0;
+            for (var gr = slotIdx - 1; gr >= 0 && orderedMeta[gr].group === meta.group; gr--) {
+              gRun += 1;
+            }
+            if (gRun >= 1 && gRun < miniBlockMax) score += 1.2 * b;
+            else if (gRun >= miniBlockMax) score -= 2.2 * b;
+          }
+        }
+
+        if (hasMultiTypes && meta.type && slotIdx > 0) {
+          var tRun = 0;
+          for (var tr = slotIdx - 1; tr >= 0 && orderedMeta[tr].type === meta.type; tr--) {
+            tRun += 1;
+          }
+          if (tRun >= 2) score -= 1.4 * params.typeMix;
+          else if (tRun === 1) score -= 0.7 * params.typeMix;
+        }
+
+        if (meta.isHard && slotIdx > 0) {
+          for (var hg = 1; hg <= params.minHardGap && hg <= slotIdx; hg++) {
+            if (orderedMeta[slotIdx - hg].isHard) {
+              score -= 1.1 * (1 - hg / (params.minHardGap + 1));
+              break;
+            }
+          }
+        }
+
+        // Ratio-paced hard balancing in middle body prevents hoarding hard items into a tail cliff
+        if (hardDeficit !== null) {
+          var clampedDef = clamp(hardDeficit, -1.5, 1.5);
+          score += meta.isHard ? 1.4 * clampedDef : -0.6 * clampedDef;
+        }
+
+        score += rand() * params.jitter;
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = c;
+        }
+      }
+      return poolList.splice(bestIdx, 1)[0];
+    }
+
+    // Phase 1: warmup slots (prefer easy confident items, avoiding hard-item penalty distortion)
+    for (var wk = 0; wk < warmupCount; wk++) {
+      var wChosen = pickBest(remaining, wk, 0.85, null);
+      ordered[wk] = wChosen.item;
+      orderedMeta[wk] = wChosen;
+    }
+
+    // Phase 2: reserve confident non-hard items for endStrong tail so body spacing cannot starve them
+    if (tailCount > 0) {
+      for (var t = 0; t < tailCount; t++) {
+        var rIdx = -1;
+        var rScore = -Infinity;
+        for (var ri = 0; ri < remaining.length; ri++) {
+          var rm = remaining[ri];
+          var candScore = rm.ease - (rm.isHard ? 1.0 : 0);
+          if (candScore > rScore) {
+            rScore = candScore;
+            rIdx = ri;
+          }
+        }
+        if (rIdx >= 0) reservedTail.push(remaining.splice(rIdx, 1)[0]);
+      }
+    }
+
+    // Phase 3: middle body with ratio-paced hard balancing
+    var bodyLen = remaining.length;
+    var hardTotalBody = 0;
+    for (var hb = 0; hb < bodyLen; hb++) {
+      if (remaining[hb].isHard) hardTotalBody += 1;
+    }
+    var hardPlacedBody = 0;
+    for (var bk = 0; bk < bodyLen; bk++) {
+      var slotIdx = warmupCount + bk;
+      var hExpected = bodyLen > 0 ? (hardTotalBody * (bk + 1)) / bodyLen : 0;
+      var deficit = hardTotalBody > 0 && hardTotalBody < bodyLen ? (hExpected - hardPlacedBody) : null;
+      var bChosen = pickBest(remaining, slotIdx, 0.62, deficit);
+      if (bChosen.isHard) hardPlacedBody += 1;
+      ordered[slotIdx] = bChosen.item;
+      orderedMeta[slotIdx] = bChosen;
+    }
+
+    // Phase 4: append reserved endStrong tail
+    var tailSlot = warmupCount + bodyLen;
+    while (reservedTail.length > 0) {
+      var tChosen = pickBest(reservedTail, tailSlot, 0.78, null);
+      ordered[tailSlot] = tChosen.item;
+      orderedMeta[tailSlot] = tChosen;
+      tailSlot += 1;
+    }
+
+    return ordered;
   }
 
   function allocateByTypeProportion(typeCounts, targetCount) {
@@ -535,12 +904,27 @@
         typeCounts[t] = items.length;
       }
     }
+    var rand = typeof rng === 'function' ? rng : Math.random;
+    var params = opts ? (opts.params || resolveSchedulerParams(opts.profile, opts)) : null;
+    var drawOpts = opts
+      ? Object.assign({}, opts, { params: params })
+      : null;
+
     if (presentTypes.length <= 1) {
       var alloc = {};
       if (presentTypes.length === 1) alloc[presentTypes[0]] = Math.min(targetCount, pool.length);
+      var singleItems = pickWeightedQuestions(pool, stats, targetCount, rand, drawOpts);
+      if (drawOpts && drawOpts.sequence !== false) {
+        singleItems = sequenceQuizItems(singleItems, stats, {
+          now: drawOpts.now,
+          groupField: drawOpts.groupField,
+          params: params,
+          rng: rand,
+        });
+      }
       return {
         allocation: alloc,
-        items: pickWeightedQuestions(pool, stats, targetCount, rng, opts),
+        items: singleItems,
       };
     }
 
@@ -548,11 +932,19 @@
     var selected = [];
     presentTypes.forEach(function (t) {
       var group = pool.filter(function (q) { return q.type === t; });
-      var chosen = pickWeightedQuestions(group, stats, allocation[t], rng, opts);
+      var chosen = pickWeightedQuestions(group, stats, allocation[t], rand, drawOpts);
       for (var j = 0; j < chosen.length; j++) {
         selected.push(chosen[j]);
       }
     });
+    if (drawOpts && drawOpts.sequence !== false) {
+      selected = sequenceQuizItems(selected, stats, {
+        now: drawOpts.now,
+        groupField: drawOpts.groupField,
+        params: params,
+        rng: rand,
+      });
+    }
     return { allocation: allocation, items: selected };
   }
 
@@ -866,6 +1258,7 @@
   var api = {
     STORAGE_PREFIX: STORAGE_PREFIX,
     THEME_KEY: THEME_KEY,
+    PROFILE_KEY: PROFILE_KEY,
     BASE_WEIGHT: BASE_WEIGHT,
     MAX_WEIGHT: MAX_WEIGHT,
     CORRECT_FACTOR: CORRECT_FACTOR,
@@ -881,6 +1274,12 @@
     getRecentDailyActivity: getRecentDailyActivity,
     loadTheme: loadTheme,
     saveTheme: saveTheme,
+    createDefaultProfile: createDefaultProfile,
+    normalizeProfile: normalizeProfile,
+    loadProfile: loadProfile,
+    saveProfile: saveProfile,
+    formatProfileCode: formatProfileCode,
+    resolveSchedulerParams: resolveSchedulerParams,
     normalizeAnswerLetters: normalizeAnswerLetters,
     gradeQuestion: gradeQuestion,
     computeQuestionWeight: computeQuestionWeight,
@@ -893,6 +1292,7 @@
     removeWrong: removeWrong,
     computeGroupWeakBoosts: computeGroupWeakBoosts,
     pickWeightedQuestions: pickWeightedQuestions,
+    sequenceQuizItems: sequenceQuizItems,
     allocateByTypeProportion: allocateByTypeProportion,
     buildProportionalQuiz: buildProportionalQuiz,
     computeOverview: computeOverview,

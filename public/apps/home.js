@@ -32,6 +32,13 @@
   var EN_GROUP_ORDER = ['g01', 'g02', 'g03', 'g04', 'g05', 'g06', 'g07', 'g08', 'g09', 'g10'];
   var EN_GROUP_TICKS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
 
+  var PROFILE_AXES = [
+    { key: 'ei', left: { val: -1, code: 'E', tip: 'E 外向 · 偏好切换' }, right: { val: 1, code: 'I', tip: 'I 内向 · 偏好连贯' } },
+    { key: 'sn', left: { val: -1, code: 'S', tip: 'S 实感 · 偏好巩固' }, right: { val: 1, code: 'N', tip: 'N 直觉 · 偏好拓展' } },
+    { key: 'tf', left: { val: -1, code: 'T', tip: 'T 理性 · 直面错题' }, right: { val: 1, code: 'F', tip: 'F 感性 · 先易后难' } },
+    { key: 'jp', left: { val: -1, code: 'J', tip: 'J 计划 · 按序推进' }, right: { val: 1, code: 'P', tip: 'P 随性 · 灵活穿插' } },
+  ];
+
   var ARC_LEN = Math.PI * 62;
 
   var appEl = null;
@@ -147,6 +154,37 @@
         '</div>' +
         '<div class="mastery-strip">' + cols + '</div>' +
       '</div>'
+    );
+  }
+
+  function renderProfileStrip() {
+    var profile = Core.loadProfile();
+    var codeText = Core.formatProfileCode(profile);
+    var hasAny = Boolean(profile.ei || profile.sn || profile.tf || profile.jp);
+    var pairsHtml = PROFILE_AXES.map(function (axis) {
+      var cur = profile[axis.key] || 0;
+      var btns = [axis.left, axis.right].map(function (pole) {
+        var active = cur === pole.val;
+        return (
+          '<button type="button" class="axis-btn' + (active ? ' is-active' : '') + '" ' +
+            'data-axis="' + axis.key + '" data-val="' + pole.val + '" ' +
+            'aria-pressed="' + (active ? 'true' : 'false') + '" ' +
+            'title="' + Core.escapeHtml(pole.tip) + '" ' +
+            'aria-label="' + Core.escapeHtml(pole.tip) + '">' + pole.code + '</button>'
+        );
+      }).join('');
+      return '<div class="axis-pair" role="group" aria-label="' + axis.left.code + '/' + axis.right.code + '">' + btns + '</div>';
+    }).join('');
+
+    return (
+      '<section class="profile-strip" aria-label="MBTI 作答偏好">' +
+        '<div class="profile-strip-head">' +
+          '<span class="profile-label">MBTI</span>' +
+          '<span class="profile-code tabular">' + Core.escapeHtml(codeText) + '</span>' +
+          (hasAny ? '<button type="button" class="profile-reset-btn" data-profile-reset="1">重置</button>' : '') +
+        '</div>' +
+        '<div class="profile-axes">' + pairsHtml + '</div>' +
+      '</section>'
     );
   }
 
@@ -377,10 +415,33 @@
           '</div>' +
           renderActivity(mgStore, enStore, nowMs) +
         '</section>' +
+
+        renderProfileStrip() +
       '</main>';
   }
 
   function onClick(e) {
+    var axisBtn = e.target.closest('.axis-btn[data-axis]');
+    if (axisBtn) {
+      var axis = axisBtn.getAttribute('data-axis');
+      var val = Number(axisBtn.getAttribute('data-val'));
+      var next = Core.loadProfile();
+      next[axis] = next[axis] === val ? 0 : val;
+      Core.saveProfile(next);
+      var nextCode = Core.formatProfileCode(next);
+      render();
+      if (hostCtx && hostCtx.showToast) {
+        hostCtx.showToast(nextCode === '默认' ? '已恢复默认 · 下轮生效' : '已设为 ' + nextCode + ' · 下轮生效');
+      }
+      return;
+    }
+    var resetBtn = e.target.closest('.profile-reset-btn');
+    if (resetBtn) {
+      Core.saveProfile({ version: 1, ei: 0, sn: 0, tf: 0, jp: 0 });
+      render();
+      if (hostCtx && hostCtx.showToast) hostCtx.showToast('已恢复默认 · 下轮生效');
+      return;
+    }
     var col = e.target.closest('.mastery-col');
     if (col) {
       var bank = col.getAttribute('data-jump-bank');
