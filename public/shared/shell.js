@@ -262,8 +262,7 @@
         var label = (rec.meta && (rec.meta.shortTitle || rec.meta.title)) || rec.key;
         btn.innerHTML =
           '<span class="bank-dot dot-custom-' + rec.key + '" aria-hidden="true"></span>' +
-          '<span class="bank-tab-name" data-label="' + Core.escapeHtml(label) + '">' + Core.escapeHtml(label) + '</span>' +
-          '<span class="bank-tab-count">' + Number(rec.total || 0).toLocaleString('en-US') + '</span>';
+          '<span class="bank-tab-name" data-label="' + Core.escapeHtml(label) + '">' + Core.escapeHtml(label) + '</span>';
         btn.addEventListener('click', function () {
           switchBank(rec.key, null);
         });
