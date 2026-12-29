@@ -86,6 +86,8 @@
   }
 
   var mountEl = document.getElementById('bankMount');
+  var headerImportBtn = document.getElementById('headerImportBtn');
+  var headerStudioLink = document.getElementById('headerStudioLink');
   var fsBtn = document.getElementById('fullscreenToggle');
   var themeBtn = document.getElementById('themeToggle');
   var themeColorMeta = document.getElementById('themeColorMeta');
@@ -476,6 +478,18 @@
     syncThemeColor();
   });
 
+  if (headerImportBtn) {
+    headerImportBtn.innerHTML = Icons.icon('upload', { size: 17 });
+    headerImportBtn.addEventListener('click', function () {
+      if (importInput) {
+        importInput.value = '';
+        importInput.click();
+      }
+    });
+  }
+  if (headerStudioLink) {
+    headerStudioLink.innerHTML = Icons.icon('external', { size: 17 });
+  }
   if (fsBtn) {
     fsBtn.addEventListener('click', toggleFullscreen);
   }

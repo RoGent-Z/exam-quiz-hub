@@ -197,7 +197,6 @@
   }
 
   function renderFooterTools(hiddenBuiltins) {
-    var studioUrl = (hostCtx && hostCtx.studioUrl) || 'https://rogent-z.github.io/youji-bank-studio/';
     var items = [];
     if (hiddenBuiltins.indexOf('maogai') !== -1) {
       items.push('<button type="button" class="footer-tool-btn" data-restore-bank="maogai">恢复毛概</button>');
@@ -205,8 +204,7 @@
     if (hiddenBuiltins.indexOf('english') !== -1) {
       items.push('<button type="button" class="footer-tool-btn" data-restore-bank="english">恢复基础学术英语</button>');
     }
-    items.push('<button type="button" class="footer-tool-btn" data-action="importJson">导入 JSON</button>');
-    items.push('<a class="footer-tool-link" href="' + Core.escapeHtml(studioUrl) + '" target="_blank" rel="noopener noreferrer">题库工坊 ↗</a>');
+    if (!items.length) return '';
     return '<div class="home-footer-tools">' + items.join('<span class="footer-tool-sep" aria-hidden="true">·</span>') + '</div>';
   }
 
